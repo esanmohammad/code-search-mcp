@@ -14,10 +14,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { handleGrepTool, registerGrepTools } from '../tools/grep.js';
+import { handleGrepTool, registerGrepTools, zoekt } from '../tools/grep.js';
 import { handleFileTool } from '../tools/files.js';
 import { registry } from '../observability/metrics.js';
-import { ZoektGrep, estimateTokens, type GrepQuery } from '../zoekt/index.js';
+import { GrepError, ZoektGrep, estimateTokens, type GrepQuery } from '../zoekt/index.js';
+import { folderFromSource } from '../zoekt/grep.js';
+import { decodeSearchResponse } from '../zoekt/proto.js';
 import type { ServerContext } from '../server.js';
 import { ZOEKT_SKIP_REASON, git, indexRepo, makeRepo, rng, startZoekt, tmpDir, type ZoektServer } from './_zoekt.js';
 
@@ -789,10 +791,11 @@ describe(`grep_code above the match cap on a real zoekt-webserver (seed ${SEED};
     if (r() < 0.3) q.repos = FOLDERS.filter(() => r() < 0.5).concat(FOLDERS[0], FOLDERS[1]);
     return q;
   };
-  const header = (q: Record<string, unknown>, out: string): string => {
+  const header = (q: Record<string, unknown>, out: string, cap = CAP): string => {
     const h = parseCapped(out).header.split('\n');
-    assert.equal(h[0], `Found more than ${CAP} matches for ${JSON.stringify(q.pattern)}`, fail(JSON.stringify(q)));
-    assert.equal(h[1], cappedLine(String(CAP)), fail(JSON.stringify(q)));
+    const n = cap.toLocaleString('en-US');
+    assert.equal(h[0], `Found more than ${n} matches for ${JSON.stringify(q.pattern)}`, fail(JSON.stringify(q)));
+    assert.equal(h[1], cappedLine(n), fail(JSON.stringify(q)));
     return h.join('\n');
   };
 
@@ -857,10 +860,14 @@ describe(`grep_code above the match cap on a real zoekt-webserver (seed ${SEED};
   });
 
   it('the reply limit never decides an answer above the cap: when the files to show are over it, one file is fetched and the header is the same', async (t) => {
-    process.env.CODE_SEARCH_GREP_MAX_MATCHES = String(CAP);
+    // A higher cap than CAP: the files a capped search returns differ between calls (with the runner's cores), but
+    // here any all-files answer holds over 1,500 matches, several times the limit below. Every query has at least
+    // 48 files x 40 lines = 1,920 matches, so all are above the cap.
+    const cap = 1500;
+    process.env.CODE_SEARCH_GREP_MAX_MATCHES = String(cap);
     const queries: Array<Record<string, unknown>> = [{ pattern: 'cap' }, { pattern: 'capword', caseSensitive: true }, { pattern: 'cap\\w+', regex: true }];
     // Zoekt's reply sizes on this fixture, through the engine: the repo list, one file (contextLines 5), every file found.
-    const g = new ZoektGrep({ addr: fx.server.addr, maxMatches: CAP });
+    const g = new ZoektGrep({ addr: fx.server.addr, maxMatches: cap });
     const sizes: number[] = [];
     const client = g.client as unknown as Record<'search' | 'list', (...a: unknown[]) => Promise<Buffer>>;
     for (const m of ['search', 'list'] as const) {
@@ -887,28 +894,51 @@ describe(`grep_code above the match cap on a real zoekt-webserver (seed ${SEED};
     const limit = 2 * oneFile;
     assert.ok(limit < allFiles, `fixture: a limit of ${limit} bytes (2 x the largest one-file reply or repo list) must be under every reply of all files found (${allFiles})`);
     const defaults = new Map<Record<string, unknown>, string>();
-    for (const q of queries) defaults.set(q, header(q, await ok(q)));
-    let calls = 0;
+    for (const q of queries) defaults.set(q, header(q, await ok(q), cap));
+    const calls = { fit: 0, fallback: 0 };
+    process.env.CODE_SEARCH_GREP_MAX_REPLY_BYTES = String(limit);
+    // Every search reply of the tool's own engine under this limit; null: over the limit, refused.
+    const { client: toolClient } = zoekt();
+    const search = toolClient.search.bind(toolClient);
+    const replies: Array<Buffer | null> = [];
+    toolClient.search = async (...a) => {
+      try {
+        const b = await search(...a);
+        replies.push(b);
+        return b;
+      } catch (e) {
+        if (e instanceof GrepError && e.code === 'reply_too_large') replies.push(null);
+        throw e;
+      }
+    };
+    const filesOf = (b: Buffer) => decodeSearchResponse(b).files.map((f) => `${folderFromSource('', f.repository)}/${f.path}`).sort();
     try {
-      process.env.CODE_SEARCH_GREP_MAX_REPLY_BYTES = String(limit);
       for (const q of queries) {
         for (const mode of ['lines', 'files']) for (const contextLines of [0, 5]) for (const maxResults of [1, 500]) for (let i = 0; i < 2; i++) {
           const v = { ...q, mode, contextLines, maxResults, maxTokens: 50_000 };
+          replies.length = 0;
           const out = await ok(v);
-          assert.equal(header(q, out), defaults.get(q), fail(`header of ${JSON.stringify(v)} under a ${limit}-byte reply limit`));
+          assert.equal(header(q, out, cap), defaults.get(q), fail(`header of ${JSON.stringify(v)} under a ${limit}-byte reply limit`));
           const { entries } = parseCapped(out);
-          // 500 files to show are over the limit: the sample is the one file fetched instead.
-          assert.equal(entries.length, 1, fail(`${JSON.stringify(v)}: ${entries.length} files listed`));
+          // The first reply is that of the files to show (at most maxResults). Over the limit: one file is
+          // fetched instead and listed. Within it: the files of that reply are listed, with no other search.
+          const over = replies[0] === null;
+          calls[over ? 'fallback' : 'fit']++;
+          assert.equal(replies.length, over ? 2 : 1, fail(`${JSON.stringify(v)}: searches`));
+          const shown = filesOf(replies[replies.length - 1]!);
+          if (over) assert.equal(shown.length, 1, fail(`${JSON.stringify(v)}: files fetched instead`));
+          assert.deepEqual(entries.map((e) => `${e.repo}/${e.path}`).sort(), shown, fail(`${JSON.stringify(v)}: files listed`));
           const p = q.pattern as string;
           const hit = (s: string) => (q.regex ? new RegExp(p, 'i').test(s) : q.caseSensitive ? s.includes(p) : s.toLowerCase().includes(p.toLowerCase()));
-          for (const l of entries[0].lines.filter((x) => x.match)) assert.ok(hit(l.text), fail(`${JSON.stringify(v)}: ${l.line}: ${l.text}`));
-          calls++;
+          for (const e of entries) for (const l of e.lines.filter((x) => x.match)) assert.ok(hit(l.text), fail(`${JSON.stringify(v)}: ${l.line}: ${l.text}`));
         }
       }
     } finally {
+      toolClient.search = search;
       delete process.env.CODE_SEARCH_GREP_MAX_REPLY_BYTES;
     }
-    t.diagnostic(`reply limit ${limit} bytes (one-file replies up to ${oneFile}, all files found at least ${allFiles}): ${calls} calls, one header per query`);
+    t.diagnostic(`reply limit ${limit} bytes (one-file replies up to ${oneFile}, all files found at least ${allFiles}): ${calls.fallback} calls over it (one file fetched instead), ${calls.fit} within it, one header per query`);
+    assert.ok(calls.fallback > 0, fail('no call had its files to show over the reply limit'));
   });
 
   it('the engine\'s lower bounds above the cap (not shown by grep_code): always above the cap, and possibly different per call', async (t) => {
@@ -1380,6 +1410,7 @@ describe('grep_code under load on a real zoekt-webserver', { skip }, () => {
 
   it('beyond CODE_SEARCH_GREP_CONCURRENCY greps queue (16), beyond the queue they are told busy; every admitted one is exact', async () => {
     process.env.CODE_SEARCH_GREP_CONCURRENCY = '2';
+    process.env.CODE_SEARCH_GREP_TIMEOUT_MS = '60000'; // the queue is under test: a slow runner must not decide it
     try {
       const outs = await Promise.all(Array.from({ length: 2 + 16 + 3 }, () => call({ pattern: HEAVY, regex: true, mode: 'files' })));
       const busy = outs.filter((o) => o.isError);
@@ -1388,6 +1419,7 @@ describe('grep_code under load on a real zoekt-webserver', { skip }, () => {
       for (const o of outs.filter((x) => !x.isError)) assert.equal(parse(text(o)).matches, 24);
     } finally {
       delete process.env.CODE_SEARCH_GREP_CONCURRENCY;
+      delete process.env.CODE_SEARCH_GREP_TIMEOUT_MS;
     }
   });
 });
