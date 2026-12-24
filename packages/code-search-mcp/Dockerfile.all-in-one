@@ -1,0 +1,220 @@
+# syntax=docker/dockerfile:1.7
+# code-search-mcp — all-in-one image
+#
+# Bundles: Node 22 + code-search-mcp built from this checkout (both packages)
+#          + Ollama (CPU runtime, from the pinned official image) with bge-m3
+#          as the embedder. Fully offline once built. Re-ranking is off.
+#
+# Image size: roughly 2.5 GB (estimate: bge-m3 ~1.2 GB, Node and the app's
+# dependencies ~0.8 GB, Ollama's CPU runtime ~0.2 GB).
+#
+# Build from the repository root:
+#   docker build -f packages/code-search-mcp/Dockerfile.all-in-one -t code-search-mcp:all .
+#
+# Cross-build (e.g. amd64 image from an ARM Mac):
+#   docker buildx build --platform linux/amd64 \
+#     -f packages/code-search-mcp/Dockerfile.all-in-one -t code-search-mcp:all --load .
+#
+# Run against local repos:
+#   docker run --rm -it -p 4000:4000 \
+#     -e PROJECT_NAME=my-code -e INDEX_TARGET=/repos \
+#     -v ~/code:/repos:ro \
+#     -v code-search-data:/data -v code-search-models:/var/lib/ollama \
+#     code-search-mcp:all
+#
+# Run against a GitHub org (glob filter optional: github:acme/api-*):
+#   docker run --rm -it -p 4000:4000 \
+#     -e PROJECT_NAME=acme -e INDEX_TARGET=github:acme -e GITHUB_TOKEN \
+#     -v code-search-data:/data -v code-search-models:/var/lib/ollama \
+#     -v code-search-clones:/root/.code-search \
+#     code-search-mcp:all
+#   (the code-search-clones volume keeps the org's clones across restarts)
+#
+# GITHUB_TOKEN needs `repo` + `read:org` scope for private repos in the org.
+# Serve an existing /data volume without indexing: -e INDEX_TARGET=none
+# LLM repo profiles (off by default): -e ANTHROPIC_API_KEY (model `sonnet`,
+# change with CODE_SEARCH_LLM_MODEL), or set CODE_SEARCH_LLM_MODE yourself.
+# Ollama re-ranking (slow on CPU): pull a model into the models volume
+#   docker exec <container> ollama pull qwen2.5-coder:7b
+# and restart with -e CODE_SEARCH_RERANKER_PROVIDER=ollama
+# (-e CODE_SEARCH_RERANKER_MODEL=<model> for another model).
+#
+# Endpoints: /health /ready /status /metrics /admin/api/status /mcp /index
+
+# Ollama comes from its official image through the registry (layered pulls
+# that are retried), never from a one-stream install script. Bump on purpose.
+ARG OLLAMA_VERSION=0.40.25
+
+# ── Stage 1: Build ──────────────────────────────────────────────────────
+FROM node:22-bookworm-slim AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.json ./
+COPY packages/knowledge-core/package.json packages/knowledge-core/
+COPY packages/code-search-mcp/package.json packages/code-search-mcp/
+RUN npm ci
+
+COPY packages/ packages/
+RUN npm run build && npm prune --omit=dev
+
+# ── Stage 2: Ollama's CPU runtime ───────────────────────────────────────
+# /usr/lib/ollama keeps the CPU backend (llama-server, libggml*, libllama,
+# libgomp) as files at its top level and each GPU backend (CUDA, ROCm,
+# Vulkan, MLX) in a subdirectory: drop the subdirectories, gigabytes this
+# CPU image never loads.
+FROM ollama/ollama:${OLLAMA_VERSION} AS ollama
+RUN find /usr/lib/ollama -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + && \
+    test -x /usr/lib/ollama/llama-server
+
+# ── Stage 3: Runtime ────────────────────────────────────────────────────
+FROM node:22-bookworm-slim
+
+# OLLAMA_HOST is where code-search and `docker exec … ollama` reach Ollama; the
+# address `ollama serve` binds is set on that process alone (entrypoint).
+ENV OLLAMA_HOST=http://127.0.0.1:11434 \
+    OLLAMA_MODELS=/var/lib/ollama \
+    CODE_SEARCH_PORT=4000 \
+    CODE_SEARCH_HOST=0.0.0.0 \
+    CODE_SEARCH_TRANSPORT=streamable-http \
+    CODE_SEARCH_AUTH_MODE=none \
+    CODE_SEARCH_DATA_DIR=/data \
+    CODE_SEARCH_REINDEX_INTERVAL=1h \
+    ANVIL_HOME=/data \
+    PROJECT_NAME=my-code \
+    INDEX_TARGET=/repos
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      ca-certificates curl git tini && \
+    rm -rf /var/lib/apt/lists/*
+
+# Mounted repos belong to the host's uid; without this git refuses them
+# ("dubious ownership") and change detection falls back to full re-indexes.
+RUN git config --system --add safe.directory '*'
+
+COPY --from=ollama /usr/bin/ollama /usr/bin/ollama
+COPY --from=ollama /usr/lib/ollama /usr/lib/ollama
+
+# Pre-pull the embedder inside the layer so the first container start is hot.
+# A pull resumes where it stopped, so a flaky network costs a retry, not the build.
+RUN set -eu; \
+    mkdir -p "$OLLAMA_MODELS"; \
+    ollama serve > /tmp/ollama-bootstrap.log 2>&1 & \
+    OLLAMA_PID=$!; \
+    for i in $(seq 1 60); do \
+      if curl -sf http://127.0.0.1:11434/api/tags > /dev/null 2>&1; then break; fi; \
+      sleep 1; \
+    done; \
+    ok=; \
+    for attempt in 1 2 3 4 5 6 7 8; do \
+      if ollama pull bge-m3; then ok=1; break; fi; \
+      echo "ollama pull bge-m3 failed (attempt $attempt), retrying"; sleep $((attempt * 15)); \
+    done; \
+    [ -n "$ok" ] || { cat /tmp/ollama-bootstrap.log; exit 1; }; \
+    ollama list | grep -q '^bge-m3'; \
+    kill "$OLLAMA_PID" 2>/dev/null || true; \
+    wait "$OLLAMA_PID" 2>/dev/null || true
+
+# The app (both packages and their production dependencies), from stage 1.
+COPY --from=builder /app/ /app/
+RUN printf '#!/bin/sh\nexec node /app/packages/code-search-mcp/dist/index.js "$@"\n' > /usr/local/bin/code-search-mcp && \
+    printf '#!/bin/sh\nexec node /app/packages/code-search-mcp/dist/cli/index.js "$@"\n' > /usr/local/bin/code-search && \
+    chmod +x /usr/local/bin/code-search-mcp /usr/local/bin/code-search
+
+RUN mkdir -p /root/.code-search && cat > /root/.code-search/config.yaml <<'YAML'
+embedding:
+  provider: ollama
+  model: bge-m3
+  dimensions: 1024
+  ollama_host: http://127.0.0.1:11434
+
+# Off: an LLM re-ranker on CPU makes every search slow. To turn it on, pull a
+# model (ollama pull qwen2.5-coder:7b) and set CODE_SEARCH_RERANKER_PROVIDER=ollama.
+reranker:
+  provider: none
+
+retrieval:
+  max_chunks: 12
+  max_tokens: 12000
+
+indexing:
+  auto_index: true
+  debounce_ms: 500
+YAML
+
+# Entrypoint orchestrates ollama + (optional) initial index + serve.
+# PID1 is tini; cleanup() forwards SIGTERM to children so `docker stop` is graceful.
+RUN cat > /usr/local/bin/entrypoint.sh <<'BASH' && chmod +x /usr/local/bin/entrypoint.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+OLLAMA_PID=
+SERVE_PID=
+
+cleanup() {
+  [[ -n "$SERVE_PID"  ]] && kill -TERM "$SERVE_PID"  2>/dev/null || true
+  [[ -n "$OLLAMA_PID" ]] && kill -TERM "$OLLAMA_PID" 2>/dev/null || true
+  wait 2>/dev/null || true
+}
+trap cleanup TERM INT
+
+# LLM repo profiles: off unless asked for, on with a standard Anthropic key.
+if [[ -z "${CODE_SEARCH_LLM_MODE:-}" ]]; then
+  if [[ -n "${CODE_SEARCH_LLM_API_KEY:-}${ANTHROPIC_API_KEY:-}" ]]; then
+    export CODE_SEARCH_LLM_MODE=api
+    echo "[entrypoint] LLM repo profiles on (model ${CODE_SEARCH_LLM_MODEL:-sonnet})"
+  else
+    export CODE_SEARCH_LLM_MODE=none
+    echo "[entrypoint] LLM repo profiles off (set ANTHROPIC_API_KEY to turn them on)"
+  fi
+fi
+
+echo "[entrypoint] starting ollama"
+OLLAMA_HOST=0.0.0.0:11434 ollama serve > /var/log/ollama.log 2>&1 &
+OLLAMA_PID=$!
+
+for i in $(seq 1 60); do
+  if curl -sf http://127.0.0.1:11434/api/tags > /dev/null 2>&1; then
+    echo "[entrypoint] ollama ready"
+    break
+  fi
+  if [[ $i -eq 60 ]]; then
+    echo "[entrypoint] FATAL: ollama did not become ready within 60s"
+    cleanup
+    exit 1
+  fi
+  sleep 1
+done
+
+SOURCE=()
+if [[ -z "${INDEX_TARGET:-}" || "${INDEX_TARGET}" == "none" ]]; then
+  echo "[entrypoint] INDEX_TARGET=none — serving the existing index"
+elif [[ "$INDEX_TARGET" == github:* ]]; then
+  # The server clones (or pulls) the org at start and before each scheduled re-index.
+  [[ -z "${GITHUB_TOKEN:-}${GITHUB_TOKEN_FILE:-}${GITHUB_APP_ID:-}" ]] && \
+    echo "[entrypoint] WARN: no GITHUB_TOKEN, GITHUB_TOKEN_FILE or GitHub App set — the org's repos cannot be listed"
+  SOURCE=("$INDEX_TARGET")
+else
+  echo "[entrypoint] initial index: $INDEX_TARGET as project=$PROJECT_NAME"
+  code-search index "$INDEX_TARGET" --project "$PROJECT_NAME" || \
+    echo "[entrypoint] initial index returned non-zero; continuing into serve"
+  SOURCE=("$INDEX_TARGET")
+fi
+
+echo "[entrypoint] starting code-search-mcp --serve ${SOURCE[*]:-} --project $PROJECT_NAME (port $CODE_SEARCH_PORT)"
+code-search-mcp --serve "${SOURCE[@]}" --project "$PROJECT_NAME" &
+SERVE_PID=$!
+
+wait -n
+RC=$?
+cleanup
+exit $RC
+BASH
+
+VOLUME ["/data", "/repos", "/var/lib/ollama"]
+EXPOSE 4000 11434
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
+  CMD curl -fsS http://localhost:4000/health || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]

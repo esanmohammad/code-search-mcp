@@ -1,0 +1,438 @@
+[
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "create an order and publish it"
+    },
+    "isError": false,
+    "text": "Found 7 files (10 matching chunks) for \"create an order and publish it\"\ntruncated: no\nrepos (shown): orders 3 @ 3b64714c7a62, billing 2 @ 8242ffd25fdf, inventory 2 @ 866b31e20a7d\n\n### 1. orders/src/orders.ts (score 0.068; 2 matching chunks)\nlines 4–8 · createOrder\n```typescript\nexport function createOrder(id: string, cents: number): Order {\n  validateOrder(id, cents);\n  publish(ORDER_TOPIC, { id, cents });\n  return { id, cents, status: 'new' };\n}\n```\nalso matches: lines 12–15 · publish\n\n### 2. billing/src/billing.ts (score 0.060; 2 matching chunks)\nlines 1–1 · ORDER_TOPIC\n```typescript\nconst ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 5–8 · chargeOrder\n\n### 3. billing/src/client.ts (score 0.056; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```\n\n### 4. inventory/report.py (score 0.037; 1 matching chunk)\nlines 4–6 · low_stock\n```python\ndef low_stock(stocks, threshold=5):\n    return [s for s in summarize(stocks) if s < threshold]\n```\n\n### 5. orders/src/http.ts (score 0.037; 2 matching chunks)\nlines 1–1\n```typescript\nimport { createOrder } from './orders.js';\n```\nalso matches: lines 2–5 · registerRoutes\n\n### 6. inventory/stock.go (score 0.035; 1 matching chunk)\nlines 3–7 · Stock\n```go\ntype Stock struct {\n\tSKU   string\n\tCount int\n}\n```\n\n### 7. orders/src/validate.ts (score 0.031; 1 matching chunk)\nlines 1–5 · validateOrder\n```typescript\nexport function validateOrder(id: string, cents: number) {\n  if (!id) throw new Error('order id required');\n  if (cents <= 0) throw new Error('amount must be positive');\n  return true;\n}\n```"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "compute tax for an order",
+      "maxResults": 3
+    },
+    "isError": false,
+    "text": "Found 2 files (3 matching chunks) for \"compute tax for an order\"\ntruncated: no\nrepos (shown): billing 1 @ 8242ffd25fdf, orders 1 @ 3b64714c7a62\n\n### 1. billing/src/billing.ts (score 0.063; 1 matching chunk)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\n\n### 2. orders/src/orders.ts (score 0.062; 2 matching chunks)\nlines 12–15 · publish\n```typescript\nfunction publish(topic: string, payload: object) {\n  return { topic, payload };\n}\n```\nalso matches: lines 2–2 · ORDER_TOPIC"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "reserve stock",
+      "repos": "inventory"
+    },
+    "isError": false,
+    "text": "Found 2 files (4 matching chunks) for \"reserve stock\"\ntruncated: no\n\n### 1. inventory/stock.go (score 0.071; 2 matching chunks)\nlines 8–15 · Reserve\n```go\nfunc Reserve(s *Stock, n int) bool {\n\tif !canReserve(s, n) {\n\t\treturn false\n\t}\n\ts.Count -= n\n\treturn true\n}\n```\nalso matches: lines 16–19 · canReserve\n\n### 2. inventory/report.py (score 0.058; 2 matching chunks)\nlines 4–6 · low_stock\n```python\ndef low_stock(stocks, threshold=5):\n    return [s for s in summarize(stocks) if s < threshold]\n```\nalso matches: lines 1–3 · summarize"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "validate order amount",
+      "repos": [
+        "orders",
+        "billing"
+      ]
+    },
+    "isError": false,
+    "text": "Found 5 files (9 matching chunks) for \"validate order amount\"\ntruncated: no\nrepos (shown): orders 3 @ 3b64714c7a62, billing 2 @ 8242ffd25fdf\n\n### 1. orders/src/orders.ts (score 0.063; 2 matching chunks)\nlines 2–2 · ORDER_TOPIC\n```typescript\nexport const ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 4–8 · createOrder\n\n### 2. billing/src/billing.ts (score 0.055; 2 matching chunks)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\nalso matches: lines 5–8 · chargeOrder\n\n### 3. billing/src/client.ts (score 0.046; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```\n\n### 4. orders/src/validate.ts (score 0.042; 2 matching chunks)\nlines 1–5 · validateOrder\n```typescript\nexport function validateOrder(id: string, cents: number) {\n  if (!id) throw new Error('order id required');\n  if (cents <= 0) throw new Error('amount must be positive');\n  return true;\n}\n```\nalso matches: lines 6–9 · unusedHelper\n\n### 5. orders/src/http.ts (score 0.041; 2 matching chunks)\nlines 2–5 · registerRoutes\n```typescript\nexport function registerRoutes(app: any) {\n  app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));\n}\n```\nalso matches: lines 1–1"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "http route",
+      "repos": "billing, orders",
+      "maxResults": 2
+    },
+    "isError": false,
+    "text": "Found 1 file (2 matching chunks) for \"http route\"\ntruncated: no\n\n### 1. orders/src/http.ts (score 0.065; 2 matching chunks)\nlines 2–5 · registerRoutes\n```typescript\nexport function registerRoutes(app: any) {\n  app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));\n}\n```\nalso matches: lines 1–1"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "summarize stocks"
+    },
+    "isError": false,
+    "text": "Found 6 files (10 matching chunks) for \"summarize stocks\"\ntruncated: no\nrepos (shown): billing 2 @ 8242ffd25fdf, inventory 2 @ 866b31e20a7d, orders 2 @ 3b64714c7a62\n\n### 1. inventory/report.py (score 0.157; 2 matching chunks)\nlines 1–3 · summarize\n```python\ndef summarize(stocks):\n    return {s[\"sku\"]: s[\"count\"] for s in stocks}\n```\nalso matches: lines 4–6 · low_stock\n\n### 2. inventory/stock.go (score 0.055; 2 matching chunks)\nlines 3–7 · Stock\n```go\ntype Stock struct {\n\tSKU   string\n\tCount int\n}\n```\nalso matches: lines 16–19 · canReserve\n\n### 3. billing/src/billing.ts (score 0.018; 2 matching chunks)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\nalso matches: lines 12–13 · subscription\n\n### 4. orders/src/orders.ts (score 0.017; 2 matching chunks)\nlines 2–2 · ORDER_TOPIC\n```typescript\nexport const ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 12–15 · publish\n\n### 5. billing/src/client.ts (score 0.008; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```\n\n### 6. orders/src/http.ts (score 0.008; 1 matching chunk)\nlines 2–5 · registerRoutes\n```typescript\nexport function registerRoutes(app: any) {\n  app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));\n}\n```"
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "zzzz-no-such-thing-qqqq",
+      "repos": "nope"
+    },
+    "isError": true,
+    "text": "search_code: Unknown repo \"nope\": no indexed repo has a similar name (3 repos; list_repos lists them)."
+  },
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "   "
+    },
+    "isError": true,
+    "text": "search_code: \"query\" must not be empty."
+  },
+  {
+    "tool": "search_semantic",
+    "args": {
+      "query": "charge the customer"
+    },
+    "isError": false,
+    "text": "Found 7 files (13 matching chunks) for \"charge the customer\"\ntruncated: no\nrepos (shown): orders 3 @ 3b64714c7a62, billing 2 @ 8242ffd25fdf, inventory 2 @ 866b31e20a7d\n\n### 1. billing/src/billing.ts (score 0.379; 2 matching chunks)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\nalso matches: lines 12–13 · subscription\n\n### 2. orders/src/orders.ts (score 0.323; 2 matching chunks)\nlines 2–2 · ORDER_TOPIC\n```typescript\nexport const ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 12–15 · publish\n\n### 3. inventory/report.py (score 0.262; 2 matching chunks)\nlines 1–3 · summarize\n```python\ndef summarize(stocks):\n    return {s[\"sku\"]: s[\"count\"] for s in stocks}\n```\nalso matches: lines 4–6 · low_stock\n\n### 4. inventory/stock.go (score 0.228; 2 matching chunks)\nlines 3–7 · Stock\n```go\ntype Stock struct {\n\tSKU   string\n\tCount int\n}\n```\nalso matches: lines 8–15 · Reserve\n\n### 5. billing/src/client.ts (score 0.225; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```\n\n### 6. orders/src/http.ts (score 0.193; 2 matching chunks)\nlines 2–5 · registerRoutes\n```typescript\nexport function registerRoutes(app: any) {\n  app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));\n}\n```\nalso matches: lines 1–1\n\n### 7. orders/src/validate.ts (score 0.175; 2 matching chunks)\nlines 6–9 · unusedHelper\n```typescript\nexport function unusedHelper() {\n  return 'never called';\n}\n```\nalso matches: lines 1–5 · validateOrder"
+  },
+  {
+    "tool": "search_semantic",
+    "args": {
+      "query": "cancel an order",
+      "maxResults": 1
+    },
+    "isError": false,
+    "text": "Found 1 file (1 matching chunk) for \"cancel an order\"\ntruncated: yes, more files exist (maxResults 1; raise it, up to 50)\n\n### 1. billing/src/billing.ts (score 0.350; 1 matching chunk)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```"
+  },
+  {
+    "tool": "search_semantic",
+    "args": {
+      "query": "low stock threshold",
+      "repos": "inventory"
+    },
+    "isError": false,
+    "text": "Found 2 files (4 matching chunks) for \"low stock threshold\"\ntruncated: no\n\n### 1. inventory/report.py (score 0.296; 2 matching chunks)\nlines 1–3 · summarize\n```python\ndef summarize(stocks):\n    return {s[\"sku\"]: s[\"count\"] for s in stocks}\n```\nalso matches: lines 4–6 · low_stock\n\n### 2. inventory/stock.go (score 0.258; 2 matching chunks)\nlines 8–15 · Reserve\n```go\nfunc Reserve(s *Stock, n int) bool {\n\tif !canReserve(s, n) {\n\t\treturn false\n\t}\n\ts.Count -= n\n\treturn true\n}\n```\nalso matches: lines 16–19 · canReserve"
+  },
+  {
+    "tool": "search_semantic",
+    "args": {
+      "query": "order topic subscription",
+      "repos": [
+        "billing"
+      ]
+    },
+    "isError": false,
+    "text": "Found 2 files (3 matching chunks) for \"order topic subscription\"\ntruncated: no\n\n### 1. billing/src/billing.ts (score 0.420; 2 matching chunks)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\nalso matches: lines 12–13 · subscription\n\n### 2. billing/src/client.ts (score 0.262; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "createOrder"
+    },
+    "isError": false,
+    "text": "Found 3 files (5 matching chunks) for \"createOrder\"\ntruncated: no\nrepos (shown): orders 2 @ 3b64714c7a62, billing 1 @ 8242ffd25fdf\n\n### 1. orders/src/orders.ts (score 1.000; 1 matching chunk)\nlines 4–8 · createOrder\n```typescript\nexport function createOrder(id: string, cents: number): Order {\n  validateOrder(id, cents);\n  publish(ORDER_TOPIC, { id, cents });\n  return { id, cents, status: 'new' };\n}\n```\n\n### 2. orders/src/http.ts (score 4.260; 2 matching chunks)\nlines 1–1\n```typescript\nimport { createOrder } from './orders.js';\n```\nalso matches: lines 2–5 · registerRoutes\n\n### 3. billing/src/billing.ts (score 1.795; 2 matching chunks)\nlines 12–13 · subscription\n```typescript\nexport const subscription = { topic: ORDER_TOPIC, handler: onOrderCreated };\n```\nalso matches: lines 9–11 · onOrderCreated"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "computeTax",
+      "maxResults": 2
+    },
+    "isError": false,
+    "text": "Found 1 file (2 matching chunks) for \"computeTax\"\ntruncated: no\n\n### 1. billing/src/billing.ts (score 1.000; 2 matching chunks)\nlines 2–4 · computeTax\n```typescript\nexport function computeTax(cents: number): number {\n  return Math.round(cents * 0.2);\n}\n```\nalso matches: lines 5–8 · chargeOrder"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "orders.created"
+    },
+    "isError": false,
+    "text": "Found 5 files (8 matching chunks) for \"orders.created\"\ntruncated: no\nrepos (shown): orders 3 @ 3b64714c7a62, billing 2 @ 8242ffd25fdf\n\n### 1. billing/src/billing.ts (score 3.602; 2 matching chunks)\nlines 1–1 · ORDER_TOPIC\n```typescript\nconst ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 12–13 · subscription\n\n### 2. orders/src/orders.ts (score 3.399; 2 matching chunks)\nlines 2–2 · ORDER_TOPIC\n```typescript\nexport const ORDER_TOPIC = 'orders.created';\n```\nalso matches: lines 4–8 · createOrder\n\n### 3. orders/src/http.ts (score 3.072; 2 matching chunks)\nlines 1–1\n```typescript\nimport { createOrder } from './orders.js';\n```\nalso matches: lines 2–5 · registerRoutes\n\n### 4. billing/src/client.ts (score 0.772; 1 matching chunk)\nlines 1–5 · fetchOrder\n```typescript\nexport async function fetchOrder(id: string) {\n  const res = await fetch(`http://orders/api/orders/${id}`);\n  return res.json();\n}\n```\n\n### 5. orders/src/validate.ts (score 0.460; 1 matching chunk)\nlines 1–5 · validateOrder\n```typescript\nexport function validateOrder(id: string, cents: number) {\n  if (!id) throw new Error('order id required');\n  if (cents <= 0) throw new Error('amount must be positive');\n  return true;\n}\n```"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "canReserve",
+      "repos": "inventory"
+    },
+    "isError": false,
+    "text": "Found 1 file (2 matching chunks) for \"canReserve\"\ntruncated: no\n\n### 1. inventory/stock.go (score 1.000; 2 matching chunks)\nlines 16–19 · canReserve\n```go\nfunc canReserve(s *Stock, n int) bool {\n\treturn s.Count >= n\n}\n```\nalso matches: lines 8–15 · Reserve"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "validateOrder",
+      "repos": [
+        "billing"
+      ]
+    },
+    "isError": false,
+    "text": "No results found for \"validateOrder\"\ntruncated: no\ncoverage: billing: search at 8242ffd25fdf"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "amount must be positive"
+    },
+    "isError": false,
+    "text": "Found 1 file (1 matching chunk) for \"amount must be positive\"\ntruncated: no\n\n### 1. orders/src/validate.ts (score 8.246; 1 matching chunk)\nlines 1–5 · validateOrder\n```typescript\nexport function validateOrder(id: string, cents: number) {\n  if (!id) throw new Error('order id required');\n  if (cents <= 0) throw new Error('amount must be positive');\n  return true;\n}\n```"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "low_stock"
+    },
+    "isError": false,
+    "text": "Found 2 files (4 matching chunks) for \"low_stock\"\ntruncated: no\n\n### 1. inventory/report.py (score 1.000; 2 matching chunks)\nlines 4–6 · low_stock\n```python\ndef low_stock(stocks, threshold=5):\n    return [s for s in summarize(stocks) if s < threshold]\n```\nalso matches: lines 1–3 · summarize\n\n### 2. inventory/stock.go (score 1.959; 2 matching chunks)\nlines 3–7 · Stock\n```go\ntype Stock struct {\n\tSKU   string\n\tCount int\n}\n```\nalso matches: lines 16–19 · canReserve"
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "x",
+      "repos": " , "
+    },
+    "isError": true,
+    "text": "search_exact: \"repos\" must name at least one repo."
+  },
+  {
+    "tool": "get_code_snippet",
+    "args": {
+      "id": "orders::src/orders.ts::createOrder"
+    },
+    "isError": false,
+    "text": "Commit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (search)\n\n### orders/src/orders.ts:4-8 — createOrder\n```typescript\nexport function createOrder(id: string, cents: number): Order {\n  validateOrder(id, cents);\n  publish(ORDER_TOPIC, { id, cents });\n  return { id, cents, status: 'new' };\n}\n```"
+  },
+  {
+    "tool": "get_code_snippet",
+    "args": {
+      "repo": "billing",
+      "file": "src/billing.ts",
+      "entity": "chargeOrder"
+    },
+    "isError": false,
+    "text": "Commit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (search)\n\n### billing/src/billing.ts:5-8 — chargeOrder\n```typescript\nexport function chargeOrder(orderId: string, cents: number) {\n  const tax = computeTax(cents);\n  return { orderId, total: cents + tax, charged: true };\n}\n```"
+  },
+  {
+    "tool": "get_code_snippet",
+    "args": {
+      "repo": "inventory",
+      "file": "stock.go"
+    },
+    "isError": false,
+    "text": "Commit: 866b31e20a7df05e5e728741a711d838e757cba9 · 2026-12-01T00:00:00Z (search)\n\n### inventory/stock.go:1-2\n```go\npackage inventory\n```\n\n### inventory/stock.go:3-7 — Stock\n```go\ntype Stock struct {\n\tSKU   string\n\tCount int\n}\n```\n\n### inventory/stock.go:8-15 — Reserve\n```go\nfunc Reserve(s *Stock, n int) bool {\n\tif !canReserve(s, n) {\n\t\treturn false\n\t}\n\ts.Count -= n\n\treturn true\n}\n```\n\n### inventory/stock.go:16-19 — canReserve\n```go\nfunc canReserve(s *Stock, n int) bool {\n\treturn s.Count >= n\n}\n```"
+  },
+  {
+    "tool": "get_code_snippet",
+    "args": {
+      "id": "orders::src/missing.ts::nothing"
+    },
+    "isError": false,
+    "text": "No snippet found for orders::src/missing.ts::nothing\ncoverage: orders/src/missing.ts: not in the clone at 3b64714c7a62"
+  },
+  {
+    "tool": "get_repo_graph",
+    "args": {
+      "repo": "orders"
+    },
+    "isError": false,
+    "text": "# orders AST Graph\nFound 12 entities and 7 edges in orders (showing 12 and 7)\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\n\n- **Nodes:** 12\n- **Edges:** 15 (contains 8, imports 2, type-ref 2, calls 3)\n\n## Entities\n- pkg::orders (package, degree 0)\n- src/http.ts (module, degree 1)\n- src/http.ts:2 registerRoutes (function, degree 1) — `export function registerRoutes(app: any) {`\n- src/orders.ts (module, degree 2)\n- src/orders.ts:2 ORDER_TOPIC (const, degree 0) — `export const ORDER_TOPIC = 'orders.created';`\n- src/orders.ts:3 Order (interface, degree 2) — `export interface Order { id: string; cents: number; status: string }`\n- src/orders.ts:4 createOrder (function, degree 4) — `export function createOrder(id: string, cents: number): Order {`\n- src/orders.ts:9 cancelOrder (function, degree 1) — `export function cancelOrder(order: Order): Order {`\n- src/orders.ts:12 publish (function, degree 1) — `function publish(topic: string, payload: object) {`\n- src/validate.ts (module, degree 1)\n- src/validate.ts:1 validateOrder (function, degree 1) — `export function validateOrder(id: string, cents: number) {`\n- src/validate.ts:6 unusedHelper (function, degree 0) — `export function unusedHelper() {`\n\n## Edges (7, `contains` omitted)\n- src/http.ts:1 → src/orders.ts (imports) — `import { createOrder } from './orders.js';`\n- src/http.ts:3 registerRoutes → createOrder (calls) — `app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));`\n- src/orders.ts:1 → src/validate.ts (imports) — `import { validateOrder } from './validate.js';`\n- src/orders.ts:4 createOrder → Order (type-ref) — `export function createOrder(id: string, cents: number): Order {`\n- src/orders.ts:5 createOrder → validateOrder (calls) — `validateOrder(id, cents);`\n- src/orders.ts:6 createOrder → publish (calls) — `publish(ORDER_TOPIC, { id, cents });`\n- src/orders.ts:9 cancelOrder → Order (type-ref) — `export function cancelOrder(order: Order): Order {`"
+  },
+  {
+    "tool": "get_repo_graph",
+    "args": {
+      "repo": "inventory",
+      "limit": 3
+    },
+    "isError": false,
+    "text": "# inventory AST Graph\nFound 8 entities and 4 edges in inventory (showing 3 and 3)\ntruncated: yes, 5 more entities not shown (limit 3; raise limit, up to 500); 1 more edges not shown (limit 3; raise limit, up to 500)\nCommit: 866b31e20a7df05e5e728741a711d838e757cba9 · 2026-12-01T00:00:00Z (graph)\n\n- **Nodes:** 8\n- **Edges:** 9 (contains 5, type-ref 2, calls 2)\n\n## Entities\n- stock.go:3 Stock (struct, degree 2) — `type Stock struct {`\n- stock.go:8 Reserve (function, degree 2) — `func Reserve(s *Stock, n int) bool {`\n- stock.go:16 canReserve (function, degree 2) — `func canReserve(s *Stock, n int) bool {`\n\n## Edges (4, `contains` omitted)\n- report.py:5 low_stock → summarize (calls) — `return [s for s in summarize(stocks) if s < threshold]`\n- stock.go:8 Reserve → Stock (type-ref) — `func Reserve(s *Stock, n int) bool {`\n- stock.go:16 canReserve → Stock (type-ref) — `func canReserve(s *Stock, n int) bool {`"
+  },
+  {
+    "tool": "get_cross_repo_edges",
+    "args": {},
+    "isError": false,
+    "text": "# Cross-Repo Edges\nFound 2 edges (showing 2): event-schema 1, shared-constant 1\ntruncated: no\nrepos: billing 2, orders 2\n\n## Between repos (2 listed)\n- billing ↔ orders (event-schema) — Shared event/topic: orders.created  `src/billing.ts` ↔ `src/orders.ts`\n- billing ↔ orders (shared-constant) — Shared constant value: \"orders.created\" (ORDER_TOPIC / ORDER_TOPIC)  `src/billing.ts` ↔ `src/orders.ts`"
+  },
+  {
+    "tool": "get_cross_repo_edges",
+    "args": {
+      "repo": "billing"
+    },
+    "isError": false,
+    "text": "# Cross-Repo Edges for billing\nFound 2 edges (showing 2): event-schema 1, shared-constant 1\ntruncated: no\n\n## Between repos (2 listed)\n- billing ↔ orders (event-schema) — Shared event/topic: orders.created  `src/billing.ts` ↔ `src/orders.ts`\n- billing ↔ orders (shared-constant) — Shared constant value: \"orders.created\" (ORDER_TOPIC / ORDER_TOPIC)  `src/billing.ts` ↔ `src/orders.ts`"
+  },
+  {
+    "tool": "find_callers",
+    "args": {
+      "function": "validateOrder"
+    },
+    "isError": false,
+    "text": "# Callers of \"validateOrder\" (calls)\nFound 1 caller in 1 file in orders (showing 1)\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\nTarget: orders/src/validate.ts:1 validateOrder — `export function validateOrder(id: string, cents: number) {`\n\n- src/orders.ts:5 createOrder — `validateOrder(id, cents);`"
+  },
+  {
+    "tool": "find_callers",
+    "args": {
+      "function": "computeTax",
+      "repo": "billing"
+    },
+    "isError": false,
+    "text": "# Callers of \"computeTax\" (calls)\nFound 1 caller in 1 file in billing (showing 1)\ntruncated: no\nCommit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (graph)\nTarget: billing/src/billing.ts:2 computeTax — `export function computeTax(cents: number): number {`\n\n- src/billing.ts:6 chargeOrder — `const tax = computeTax(cents);`"
+  },
+  {
+    "tool": "find_callers",
+    "args": {
+      "function": "order",
+      "fuzzy": true
+    },
+    "isError": false,
+    "text": "# Callers of \"order\" (calls)\nFound 3 callers in 3 files across 2 repos (showing 3)\ntruncated: no\nrepos: orders 2, billing 1\nTarget: billing/src/billing.ts:1 ORDER_TOPIC — `const ORDER_TOPIC = 'orders.created';`\nTarget: billing/src/billing.ts:5 chargeOrder — `export function chargeOrder(orderId: string, cents: number) {`\nTarget: billing/src/billing.ts:9 onOrderCreated — `export function onOrderCreated(msg: { id: string; cents: number }) {`\nTarget: billing/src/client.ts:1 fetchOrder — `export async function fetchOrder(id: string) {`\nTarget: orders/pkg::orders\nTargets: +5 more\n\n## orders @ 3b64714c7a62 — 2 of 2\n- src/http.ts:3 registerRoutes — `app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));`\n- src/orders.ts:5 createOrder — `validateOrder(id, cents);`\n\n## billing @ 8242ffd25fdf — 1 of 1\n- src/billing.ts:10 onOrderCreated — `return chargeOrder(msg.id, msg.cents);`"
+  },
+  {
+    "tool": "find_callers",
+    "args": {
+      "function": "createOrder",
+      "relations": [
+        "imports"
+      ]
+    },
+    "isError": false,
+    "text": "# Callers of \"createOrder\" (imports)\nFound 0 callers in orders\ntruncated: no\ncoverage: orders: graph at 3b64714c7a62\n\nMatched 1 entity, but no callers via imports. Other relations: calls 1 — pass relations: [\"calls\"] to list them."
+  },
+  {
+    "tool": "find_dependencies",
+    "args": {
+      "function": "createOrder"
+    },
+    "isError": false,
+    "text": "# Dependencies of \"createOrder\" (calls)\nFound 2 dependencies in 2 files in orders (showing 2)\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\nTarget: orders/src/orders.ts:4 createOrder — `export function createOrder(id: string, cents: number): Order {`\n\n- src/orders.ts:12 publish — `function publish(topic: string, payload: object) {`\n- src/validate.ts:1 validateOrder — `export function validateOrder(id: string, cents: number) {`"
+  },
+  {
+    "tool": "find_dependencies",
+    "args": {
+      "function": "chargeOrder",
+      "repo": "billing"
+    },
+    "isError": false,
+    "text": "# Dependencies of \"chargeOrder\" (calls)\nFound 1 dependency in 1 file in billing (showing 1)\ntruncated: no\nCommit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (graph)\nTarget: billing/src/billing.ts:5 chargeOrder — `export function chargeOrder(orderId: string, cents: number) {`\n\n- src/billing.ts:2 computeTax — `export function computeTax(cents: number): number {`"
+  },
+  {
+    "tool": "find_dependencies",
+    "args": {
+      "function": "Reserve"
+    },
+    "isError": false,
+    "text": "# Dependencies of \"Reserve\" (calls)\nFound 1 dependency in 1 file in inventory (showing 1)\ntruncated: no\nCommit: 866b31e20a7df05e5e728741a711d838e757cba9 · 2026-12-01T00:00:00Z (graph)\nTarget: inventory/stock.go:8 Reserve — `func Reserve(s *Stock, n int) bool {`\n\n- stock.go:16 canReserve — `func canReserve(s *Stock, n int) bool {`"
+  },
+  {
+    "tool": "impact_analysis",
+    "args": {
+      "repo": "orders",
+      "file": "src/validate.ts"
+    },
+    "isError": false,
+    "text": "# Impact Analysis: orders/src/validate.ts (depth 2)\nFound 4 dependent edges across 1 repo (showing 4)\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\n\n## Entities in scope: 3\n- src/validate.ts\n- src/validate.ts:1 validateOrder\n- src/validate.ts:6 unusedHelper\n\n## Hop 1 (2)\n- src/orders.ts:1 → src/validate.ts (imports) — `import { validateOrder } from './validate.js';`\n- src/orders.ts:5 createOrder → validateOrder (calls) — `validateOrder(id, cents);`\n\n## Hop 2 (2)\n- src/http.ts:1 → src/orders.ts (imports) — `import { createOrder } from './orders.js';`\n- src/http.ts:3 registerRoutes → createOrder (calls) — `app.post('/api/orders', (req: any, res: any) => res.json(createOrder(req.body.id, req.body.cents)));`\n\n## Affected repos: orders"
+  },
+  {
+    "tool": "impact_analysis",
+    "args": {
+      "repo": "billing",
+      "file": "src/billing.ts",
+      "entity": "computeTax",
+      "depth": 3
+    },
+    "isError": false,
+    "text": "# Impact Analysis: billing/src/billing.ts::computeTax (depth 3)\nFound 3 dependent edges across 2 repos (showing 3)\ntruncated: no\nrepos: hop 1 — billing 1, orders 1; hop 2 — billing 1\n\n## Entities in scope: 1\n- src/billing.ts:2 computeTax\n\n## File-level endpoints: 1 (cross-repo endpoints in src/billing.ts, not tied to computeTax)\n- src/billing.ts orders.created\n\n## Hop 1 (2)\n### billing @ 8242ffd25fdf — 1 of 1\n- src/billing.ts:6 chargeOrder → computeTax (calls) — `const tax = computeTax(cents);`\n### orders @ 3b64714c7a62 — 1 of 1\n- src/orders.ts orders.created ↔ billing/src/billing.ts orders.created (event-schema) — Shared event/topic: orders.created [file-level]\n\n## Hop 2 (1)\n### billing @ 8242ffd25fdf — 1 of 1\n- src/billing.ts:10 onOrderCreated → chargeOrder (calls) — `return chargeOrder(msg.id, msg.cents);`\n\n## Affected repos: billing, orders"
+  },
+  {
+    "tool": "trace_path",
+    "args": {
+      "from": "registerRoutes",
+      "to": "validateOrder"
+    },
+    "isError": false,
+    "text": "# Path (2 hops)\nFound a path of 2 hops from \"registerRoutes\" to \"validateOrder\" in orders\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\n\nregisterRoutes → createOrder → validateOrder\n\n- src/http.ts:2 registerRoutes — `export function registerRoutes(app: any) {`\n- src/orders.ts:4 createOrder — `export function createOrder(id: string, cents: number): Order {`\n- src/validate.ts:1 validateOrder — `export function validateOrder(id: string, cents: number) {`"
+  },
+  {
+    "tool": "trace_path",
+    "args": {
+      "from": "onOrderCreated"
+    },
+    "isError": false,
+    "text": "# Reachable from \"onOrderCreated\" (callees, ≤4 hops)\nFound 2 reachable nodes in 1 file in billing (showing 2)\ntruncated: no\nCommit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (graph)\n\n## Depth 1\n- src/billing.ts:5 chargeOrder — `export function chargeOrder(orderId: string, cents: number) {`\n\n## Depth 2\n- src/billing.ts:2 computeTax — `export function computeTax(cents: number): number {`"
+  },
+  {
+    "tool": "trace_path",
+    "args": {
+      "from": "computeTax",
+      "direction": "callers",
+      "maxDepth": 2
+    },
+    "isError": false,
+    "text": "# Reachable from \"computeTax\" (callers, ≤2 hops)\nFound 2 reachable nodes in 1 file in billing (showing 2)\ntruncated: no\nCommit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (graph)\n\n## Depth 1\n- src/billing.ts:5 chargeOrder — `export function chargeOrder(orderId: string, cents: number) {`\n\n## Depth 2\n- src/billing.ts:9 onOrderCreated — `export function onOrderCreated(msg: { id: string; cents: number }) {`"
+  },
+  {
+    "tool": "find_dead_code",
+    "args": {
+      "repo": "orders"
+    },
+    "isError": false,
+    "text": "# Dead code in orders (heuristic)\nFound 3 zero-caller entities in 3 files in orders (showing 3)\ntruncated: no\nCommit: 3b64714c7a62e023ae30245133234f753cd5b2bd · 2026-12-01T00:00:00Z (graph)\n\n- src/http.ts:2 registerRoutes (function) — `export function registerRoutes(app: any) {`\n- src/orders.ts:9 cancelOrder (function) — `export function cancelOrder(order: Order): Order {`\n- src/validate.ts:6 unusedHelper (function) — `export function unusedHelper() {`\n\n_Note: exported APIs, reflection, and dynamic dispatch can cause false positives._"
+  },
+  {
+    "tool": "find_dead_code",
+    "args": {
+      "repo": "inventory",
+      "limit": 2
+    },
+    "isError": false,
+    "text": "# Dead code in inventory (heuristic)\nFound 2 zero-caller entities in 2 files in inventory (showing 2)\ntruncated: no\nCommit: 866b31e20a7df05e5e728741a711d838e757cba9 · 2026-12-01T00:00:00Z (graph)\n\n- report.py:4 low_stock (function) — `def low_stock(stocks, threshold=5):`\n- stock.go:8 Reserve (function) — `func Reserve(s *Stock, n int) bool {`\n\n_Note: exported APIs, reflection, and dynamic dispatch can cause false positives._"
+  },
+  {
+    "tool": "get_architecture",
+    "args": {},
+    "isError": false,
+    "text": "No architecture data yet: it needs repo profiles, which indexing writes when an LLM is configured. Set CODE_SEARCH_LLM_MODE (api or cli), then re-index with force (code-search index <path> --force, or POST /index with \"force\": true on a server)."
+  },
+  {
+    "tool": "search_graph",
+    "args": {
+      "name": "order"
+    },
+    "isError": false,
+    "text": "# search_graph\nFound 10 matching entities (showing 10)\ntruncated: no\nrepos (shown): orders 6, billing 4\n\n## orders @ 3b64714c7a62 — 6 of 6\n- pkg::orders (package, degree 0)\n- src/orders.ts:2 ORDER_TOPIC (const, degree 1) — `export const ORDER_TOPIC = 'orders.created';`\n- src/orders.ts:3 Order (interface, degree 2) — `export interface Order { id: string; cents: number; status: string }`\n- src/orders.ts:4 createOrder (function, degree 4) — `export function createOrder(id: string, cents: number): Order {`\n- src/orders.ts:9 cancelOrder (function, degree 1) — `export function cancelOrder(order: Order): Order {`\n- src/validate.ts:1 validateOrder (function, degree 1) — `export function validateOrder(id: string, cents: number) {`\n\n## billing @ 8242ffd25fdf — 4 of 4\n- src/billing.ts:1 ORDER_TOPIC (const, degree 1) — `const ORDER_TOPIC = 'orders.created';`\n- src/billing.ts:5 chargeOrder (function, degree 2) — `export function chargeOrder(orderId: string, cents: number) {`\n- src/billing.ts:9 onOrderCreated (function, degree 1) — `export function onOrderCreated(msg: { id: string; cents: number }) {`\n- src/client.ts:1 fetchOrder (function, degree 0) — `export async function fetchOrder(id: string) {`"
+  },
+  {
+    "tool": "search_graph",
+    "args": {
+      "type": "function",
+      "repo": "billing"
+    },
+    "isError": false,
+    "text": "# search_graph\nFound 4 matching entities in billing (showing 4)\ntruncated: no\nCommit: 8242ffd25fdf3780e94a02bd60ca372220e02b3a · 2026-12-01T00:00:00Z (graph)\n\n- src/billing.ts:2 computeTax (function, degree 1) — `export function computeTax(cents: number): number {`\n- src/billing.ts:5 chargeOrder (function, degree 2) — `export function chargeOrder(orderId: string, cents: number) {`\n- src/billing.ts:9 onOrderCreated (function, degree 1) — `export function onOrderCreated(msg: { id: string; cents: number }) {`\n- src/client.ts:1 fetchOrder (function, degree 0) — `export async function fetchOrder(id: string) {`"
+  },
+  {
+    "tool": "search_graph",
+    "args": {
+      "file": "stock",
+      "minDegree": 1,
+      "limit": 5
+    },
+    "isError": false,
+    "text": "# search_graph\nFound 3 matching entities (showing 3, all in inventory)\ntruncated: no\nCommit: 866b31e20a7df05e5e728741a711d838e757cba9 · 2026-12-01T00:00:00Z (graph)\n\n- stock.go:3 Stock (struct, degree 2) — `type Stock struct {`\n- stock.go:8 Reserve (function, degree 2) — `func Reserve(s *Stock, n int) bool {`\n- stock.go:16 canReserve (function, degree 2) — `func canReserve(s *Stock, n int) bool {`"
+  },
+  {
+    "tool": "list_repos",
+    "args": {},
+    "isError": false,
+    "text": "# Repos (3, not yet profiled)\n\n- **billing** (javascript)\n- **inventory** (go)\n- **orders** (javascript)"
+  },
+  {
+    "tool": "list_repos",
+    "args": {
+      "query": "go",
+      "limit": 1
+    },
+    "isError": false,
+    "text": "# Repos matching \"go\": 1 of 3 (not yet profiled)\n\n- **inventory** (go)"
+  },
+  {
+    "tool": "get_repo_profile",
+    "args": {
+      "repo": "orders"
+    },
+    "isError": false,
+    "text": "No profile for \"orders\": repo profiles are generated during indexing only when an LLM is configured, and LLM mode is \"none\"."
+  },
+  {
+    "tool": "detect_changes",
+    "args": {
+      "repo": "billing"
+    },
+    "isError": false,
+    "text": "# Changes since 8242ffd — billing\n\n## Changed files: 1 (+0 / ~1)\n- src/billing.ts\n\n## Deleted files: 0\n\n## Affected entities: 1\n- `billing::src/billing.ts::computeTax`\n\n## File-level endpoints: 1 (cross-repo endpoints in modified files)\n- `billing::src/billing.ts::orders.created`\n\n## Dependents: 2 edges from 2 repo(s)\n- `billing::src/billing.ts::chargeOrder` → `billing::src/billing.ts::computeTax` (calls)\n- `orders::src/orders.ts::orders.created` ↔ `billing::src/billing.ts::orders.created` (event-schema) — Shared event/topic: orders.created [file-level]\n\n## Affected repos: billing, orders"
+  }
+]

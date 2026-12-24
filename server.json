@@ -1,0 +1,103 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.esanmohammad/code-search-mcp",
+  "title": "Code Search MCP",
+  "description": "Semantic and exact code search, call graphs and impact analysis across all your repositories",
+  "repository": {
+    "url": "https://github.com/esanmohammad/code-search-mcp",
+    "source": "github",
+    "subfolder": "packages/code-search-mcp"
+  },
+  "websiteUrl": "https://github.com/esanmohammad/code-search-mcp#readme",
+  "version": "3.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@esankhan3/code-search-mcp",
+      "version": "3.0.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "--local"
+        },
+        {
+          "type": "positional",
+          "valueHint": "repos_path",
+          "format": "filepath",
+          "isRequired": true,
+          "description": "A git repository, or a folder of repositories, to index and search",
+          "placeholder": "/path/to/your/code"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "CODE_SEARCH_EMBEDDING_PROVIDER",
+          "description": "Embedder: auto picks a base URL, then a provider key, then a running Ollama",
+          "format": "string",
+          "default": "auto",
+          "choices": ["auto", "ollama", "openai", "voyage", "codestral", "gemini", "openai-compatible"]
+        },
+        {
+          "name": "OPENAI_API_KEY",
+          "description": "OpenAI key, for OpenAI embeddings",
+          "isSecret": true
+        },
+        {
+          "name": "VOYAGE_API_KEY",
+          "description": "Voyage AI key, for Voyage embeddings",
+          "isSecret": true
+        },
+        {
+          "name": "MISTRAL_API_KEY",
+          "description": "Mistral key, for Codestral embeddings",
+          "isSecret": true
+        },
+        {
+          "name": "GEMINI_API_KEY",
+          "description": "Google Gemini key, for Gemini embeddings",
+          "isSecret": true
+        },
+        {
+          "name": "CODE_SEARCH_EMBEDDING_API_KEY",
+          "description": "Key for the chosen embedding provider or OpenAI-compatible endpoint",
+          "isSecret": true
+        },
+        {
+          "name": "CODE_SEARCH_EMBEDDING_BASE_URL",
+          "description": "OpenAI-compatible embedding endpoint, without /v1"
+        },
+        {
+          "name": "CODE_SEARCH_EMBEDDING_MODEL",
+          "description": "Embedding model; required for openai-compatible (Ollama default: bge-m3)"
+        },
+        {
+          "name": "OLLAMA_HOST",
+          "description": "Ollama address, for local embeddings and re-ranking",
+          "default": "http://localhost:11434"
+        },
+        {
+          "name": "CODE_SEARCH_RERANKER_PROVIDER",
+          "description": "Re-ranker. Without this the server re-ranks with Ollama qwen2.5-coder:7b, which must be pulled",
+          "format": "string",
+          "default": "none",
+          "choices": ["none", "ollama", "cohere", "voyage", "openai-compatible"]
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "description": "Read-only GitHub token, for github:<org> sources and the live GitHub tools",
+          "isSecret": true
+        },
+        {
+          "name": "CODE_SEARCH_DATA_DIR",
+          "description": "Where indexes live (default ~/.anvil/knowledge-base)",
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

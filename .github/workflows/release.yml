@@ -1,0 +1,61 @@
+name: Release
+
+# Triggers on `vX.Y.Z` tag pushes. Bump the changed packages' versions in their
+# package.json, commit, then `git tag v3.0.0 && git push --tags`.
+# scripts/publish-changed.mjs publishes only the packages whose version isn't
+# already on the npm registry, so an unchanged package is skipped.
+# Needs the repository secret NPM_TOKEN (set it before the first tag:
+# `gh secret set NPM_TOKEN`).
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      # contents: write → softprops/action-gh-release creates the GitHub Release
+      # id-token: write → npm provenance OIDC token (sigstore attestation)
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # A tag on a red commit must not publish. Zoekt-backed tests skip here
+      # (no binaries); CI runs them with REQUIRE_ZOEKT=1.
+      - name: Test
+        env:
+          SIDE_SEEDS: 3
+          SIDE_CONCURRENCY_SEEDS: 3
+        run: npm -w @esankhan3/anvil-knowledge-core test && npm -w @esankhan3/code-search-mcp test
+
+      # code-search-mcp ships three bin entries
+      # (code-search-mcp / code-search / code-search-daemon).
+      # Refuse to publish if any one is missing.
+      - name: Verify code-search bin entries landed
+        run: |
+          test -f packages/code-search-mcp/dist/index.js         || { echo "::error::dist/index.js missing — refusing to publish"; exit 1; }
+          test -f packages/code-search-mcp/dist/cli/index.js     || { echo "::error::dist/cli/index.js missing — refusing to publish"; exit 1; }
+          test -f packages/code-search-mcp/dist/daemon/index.js  || { echo "::error::dist/daemon/index.js missing — refusing to publish"; exit 1; }
+
+      - name: Publish changed packages to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/publish-changed.mjs
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true

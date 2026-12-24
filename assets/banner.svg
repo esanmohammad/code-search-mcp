@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+  <title id="t">code-search-mcp</title>
+  <desc id="d">Code search and code intelligence for AI agents, over MCP, across every repository you have.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b2e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c9cff"/>
+      <stop offset="1" stop-color="#5fd4c4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
+
+  <!-- Mark: three linked repo nodes inside a search lens -->
+  <g transform="translate(150 160)">
+    <circle r="78" fill="none" stroke="url(#accent)" stroke-width="10"/>
+    <line x1="56" y1="56" x2="104" y2="104" stroke="url(#accent)" stroke-width="16" stroke-linecap="round"/>
+    <g stroke="#c9d4ff" stroke-width="4" stroke-linecap="round">
+      <line x1="-30" y1="-18" x2="26" y2="-30"/>
+      <line x1="-30" y1="-18" x2="0" y2="34"/>
+      <line x1="26" y1="-30" x2="0" y2="34"/>
+    </g>
+    <circle cx="-30" cy="-18" r="13" fill="#7c9cff"/>
+    <circle cx="26" cy="-30" r="13" fill="#5fd4c4"/>
+    <circle cx="0" cy="34" r="13" fill="#c9d4ff"/>
+  </g>
+
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="300" y="150" fill="#f0f3fa" font-size="68" font-weight="700" letter-spacing="-1">code-search-mcp</text>
+    <text x="302" y="200" fill="#a9b4cc" font-size="28">Code search and code intelligence for AI agents,</text>
+    <text x="302" y="240" fill="#a9b4cc" font-size="28">across every repository you have.</text>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#7c9cff">
+    <text x="302" y="286">search · grep · symbol graph · cross-repo edges · PR impact · history · owners</text>
+  </g>
+</svg>

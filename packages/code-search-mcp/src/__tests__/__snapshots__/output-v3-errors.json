@@ -1,0 +1,285 @@
+[
+  {
+    "tool": "search_code",
+    "args": {
+      "query": "parcel",
+      "repos": "depot-ap"
+    },
+    "isError": true,
+    "text": "search_code: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "search_semantic",
+    "args": {
+      "query": "parcel",
+      "repos": "depot-ap"
+    },
+    "isError": true,
+    "text": "search_semantic: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "search_exact",
+    "args": {
+      "query": "   "
+    },
+    "isError": true,
+    "text": "search_exact: \"query\" must not be empty."
+  },
+  {
+    "tool": "get_code_snippet",
+    "args": {
+      "repo": "depot-ap",
+      "file": "src/notes.ts"
+    },
+    "isError": true,
+    "text": "get_code_snippet: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "find_callers",
+    "args": {
+      "function": "registerParcel",
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "find_callers: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "find_dependencies",
+    "args": {
+      "function": "registerParcel",
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "find_dependencies: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "impact_analysis",
+    "args": {
+      "repo": "depot-ap",
+      "file": "src/notes.ts"
+    },
+    "isError": true,
+    "text": "impact_analysis: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "trace_path",
+    "args": {
+      "from": "registerParcel",
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "trace_path: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "search_graph",
+    "args": {
+      "name": "parcel",
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "search_graph: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "find_dead_code",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "find_dead_code: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_repo_graph",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_repo_graph: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_cross_repo_edges",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_cross_repo_edges: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_architecture",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_architecture: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_repo_profile",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_repo_profile: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "list_repos",
+    "args": {
+      "limit": 0
+    },
+    "isError": true,
+    "text": "list_repos: \"limit\" must be at least 1."
+  },
+  {
+    "tool": "index_status",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "index_status: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "read_file",
+    "args": {
+      "repo": "acme/depot-api",
+      "path": "src/none.ts"
+    },
+    "isError": true,
+    "text": "read_file: Not found: depot-api/src/none.ts. See what src/ holds with list_tree (repo: \"depot-api\", path: \"src\")."
+  },
+  {
+    "tool": "list_tree",
+    "args": {
+      "repo": "depot-ap",
+      "path": "src"
+    },
+    "isError": true,
+    "text": "list_tree: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "grep_code",
+    "args": {
+      "pattern": ""
+    },
+    "isError": true,
+    "text": "grep_code: \"pattern\" must not be empty."
+  },
+  {
+    "tool": "list_commits",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "list_commits: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_line_history",
+    "args": {
+      "repo": "acme/depot-api",
+      "path": "src/ledger.ts"
+    },
+    "isError": true,
+    "text": "get_line_history: give the lines: startLine and endLine, or ranges."
+  },
+  {
+    "tool": "get_commit_pull_requests",
+    "args": {
+      "repo": "depot-ap",
+      "commits": [
+        "0000000"
+      ]
+    },
+    "isError": true,
+    "text": "get_commit_pull_requests: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_pull_request",
+    "args": {
+      "repo": "acme/depot-api",
+      "number": 999
+    },
+    "isError": true,
+    "text": "get_pull_request: acme/depot-api has no pull request #999: the number does not exist, or it is an issue (pull requests and issues share the numbering)."
+  },
+  {
+    "tool": "pull_request_impact",
+    "args": {
+      "repo": "acme/depot-api"
+    },
+    "isError": true,
+    "text": "pull_request_impact: pass number, or base and head. get_commit_pull_requests finds PR numbers."
+  },
+  {
+    "tool": "get_diff",
+    "args": {
+      "repo": "acme/depot-api",
+      "commit": "0000000",
+      "base": "1111111"
+    },
+    "isError": true,
+    "text": "get_diff: pass commit, or base (and optionally head), not both."
+  },
+  {
+    "tool": "get_blame",
+    "args": {
+      "repo": "acme/depot-api",
+      "path": "src/none.ts"
+    },
+    "isError": true,
+    "text": "get_blame: src/none.ts not found at b5b8e0a7f480."
+  },
+  {
+    "tool": "explain_history",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "explain_history: give path, startLine and endLine, or symbol."
+  },
+  {
+    "tool": "search_history",
+    "args": {
+      "in": "diffs",
+      "literal": "parcel"
+    },
+    "isError": true,
+    "text": "search_history: repos is required for in:\"diffs\" (1–20 repos)."
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": ""
+    },
+    "isError": true,
+    "text": "find_package_usage: \"package\" must not be empty."
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_repo_dependencies: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "depot-ap"
+    },
+    "isError": true,
+    "text": "get_owners: Unknown repo \"depot-ap\". Close matches: acme-labs__depot-api, depot-api."
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": ""
+    },
+    "isError": true,
+    "text": "find_owned_by: \"owner\" must not be empty."
+  },
+  {
+    "tool": "ast_grep",
+    "args": {
+      "language": "typescript"
+    },
+    "isError": true,
+    "text": "ast_grep: pass pattern or rule, exactly one of them."
+  }
+]

@@ -1,0 +1,206 @@
+[
+  {
+    "lockdown": "public",
+    "tool": "get_pull_request",
+    "args": {
+      "repo": "parcel-sdk",
+      "number": 4
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk#4 · [withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4]\ntruncated: no\n\nURL: https://github.com/acme/parcel-sdk/pull/4\nState: open\nBranches: main <- <head branch withheld>\nAuthor: @reader42 (NONE) · created 2026-09-01T10:00:00Z\nLabels: tracking\nReview: no decision\nSize: 0 files, +0 -0 · 1 commits · 0 comments · 0 review threads\nCloses:\n<untrusted id=\"k7m2p9\" source=\"issue-titles\">\n  - acme/parcel-sdk#104 issue, open: [withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/issues/104] — labels: none — https://github.com/acme/parcel-sdk/issues/104\n</untrusted id=\"k7m2p9\">\nReferences: not looked up (untrusted author in a public repo)\nDescription:\n[withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4]\nChanged files (0):"
+  },
+  {
+    "lockdown": "public",
+    "tool": "get_commit_pull_requests",
+    "args": {
+      "repo": "parcel-sdk",
+      "commits": [
+        "4de555eff4a594a3bd93aa70d1567d9addea22bc",
+        "e9c3fa6063b7c5ed73d5dda3fbf527b70cf2fdff",
+        "b1927f35e93450801ec750d3948baa25e0ce1f62",
+        "4310fd919581d8fd1ac39d48fcdd08fd084f00ec"
+      ]
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · pull requests of 4 commits\nFound 4 pull requests for 4 commits\ntruncated: no\n\n<untrusted id=\"k7m2p9\" source=\"pr-titles\">\n4de555eff4a5 Track parcels by owner\n  #1 merged 2026-09-02T10:00:00Z into main Track parcels, change 1 — labels: tracking — https://github.com/acme/parcel-sdk/pull/1\ne9c3fa6063b7 Track parcels by contributor\n  #3 merged 2026-09-02T10:00:00Z into main [withheld by lockdown: written by @kimoh (CONTRIBUTOR) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/3] — labels: tracking — https://github.com/acme/parcel-sdk/pull/3\nb1927f35e934 Track parcels by outsider\n  #4 open [withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4] — labels: tracking — https://github.com/acme/parcel-sdk/pull/4\n4310fd919581 Track parcels by bot\n  #5 merged 2026-09-02T10:00:00Z into main Track parcels, change 5 — labels: tracking — https://github.com/acme/parcel-sdk/pull/5\n</untrusted id=\"k7m2p9\">"
+  },
+  {
+    "lockdown": "public",
+    "tool": "list_commits",
+    "args": {
+      "repo": "parcel-sdk",
+      "perPage": 3
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · commits\n3 commits · page 1, 3 per page · more: page 2\ntruncated: yes, more commits not shown (perPage 3; call again with page=2)\nRef: the default branch (main) · Filters: none\nSearch index: main at b1927f35e934 (refreshed on the server's sync schedule)\n\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nb1927f35e934  2026-08-10T10:00:00Z  Reader Fortytwo  Track parcels by outsider  (indexed)\n4310fd919581  2026-07-10T10:00:00Z  dependabot[bot]  Track parcels by bot\ne9c3fa6063b7  2026-06-10T10:00:00Z  Kim Oh  Track parcels by contributor\n</untrusted id=\"k7m2p9\">"
+  },
+  {
+    "lockdown": "public",
+    "tool": "get_line_history",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts",
+      "startLine": 2,
+      "endLine": 2,
+      "maxCommits": 3
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · history of lines 2-2 from b1927f35e934 (the indexed commit, as read_file serves it)\nFound 3+ commits that changed these lines\ntruncated: yes, older commits not shown (maxCommits 3; raise maxCommits, up to 50, or call again as each range's More line says)\nfirst-parent history; renames followed\n\n## lines 2-2\n\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nb1927f35e934  Track parcels by outsider\n4310fd919581  Track parcels by bot\ne9c3fa6063b7  Track parcels by contributor\n</untrusted id=\"k7m2p9\">\n\nb1927f35e934  2026-08-10T10:00:00Z  Reader Fortytwo\nlines 2-2 here; lines 2-2 before (in 4310fd919581)\n```diff\n- 2      return code + 'bot';\n+   2    return code + 'outsider';\n```\n\n4310fd919581  2026-07-10T10:00:00Z  dependabot[bot]\nlines 2-2 here; lines 2-2 before (in e9c3fa6063b7)\n```diff\n- 2      return code + 'contributor';\n+   2    return code + 'bot';\n```\n\ne9c3fa6063b7  2026-06-10T10:00:00Z  Kim Oh\nlines 2-2 here; lines 2-2 before (in 64aa7a777ddc)\n```diff\n- 2      return code + 'collaborator';\n+   2    return code + 'contributor';\n```\n\nMore: call again with ref=64aa7a777ddc99e8eb26c444f3deb8cd569b94b0, path=src/client.ts, startLine=2, endLine=2"
+  },
+  {
+    "lockdown": "public",
+    "tool": "pull_request_impact",
+    "args": {
+      "repo": "parcel-sdk",
+      "number": 4
+    },
+    "isError": false,
+    "text": "# Impact of acme/parcel-sdk#4\nFound 2 changed symbols in 1 files and 21 dependent edges across 1 repos for \"acme/parcel-sdk#4\" (showing 2 symbols, 21 edges)\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (graph)\n\nPR: #4 · https://github.com/acme/parcel-sdk/pull/4 · open · main <- <head branch withheld>\n[withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4]\nCompared: merge base b1927f35e934 ... head db2f28b15e0c · 1 file: 1 analysed\nGraph: parcel-sdk at b1927f35e934, at the merge base. Dependents come from that graph.\n\n## Changed symbols: 2 (signature 1 · modified 1)\n- signature  `parcel-sdk::src/client.ts::trackParcel` — `(code: string)` → `(code: string, depot: string)`\nhttps://github.com/acme/parcel-sdk/blob/b1927f35e93450801ec750d3948baa25e0ce1f62/src/client.ts\n- modified   `parcel-sdk::src/client.ts::followParcel`\n\n## Dependents (depth 2): 21 edges from 1 repos\n### Hop 1 (21)\n- `parcel-sdk::src/screens.ts::trackingScreen00` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\nhttps://github.com/acme/parcel-sdk/blob/b1927f35e93450801ec750d3948baa25e0ce1f62/src/screens.ts\n- `parcel-sdk::src/screens.ts::trackingScreen01` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen02` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen03` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen04` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen05` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen06` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen07` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen08` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen09` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen10` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen11` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen12` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen13` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen14` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen15` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen16` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen17` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen18` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen19` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts` → `parcel-sdk::src/client.ts::trackParcel` (uses) [signature]\n\n## Affected repos: parcel-sdk"
+  },
+  {
+    "lockdown": "public",
+    "tool": "get_diff",
+    "args": {
+      "repo": "parcel-sdk",
+      "commit": "b1927f35e93450801ec750d3948baa25e0ce1f62"
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · commit b1927f35e934\nFound 1 changed file (+1 -1) in commit b1927f35e934\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nAuthor: Reader Fortytwo · authored 2026-08-10T10:00:00Z · parent 4310fd919581\nPull requests: get_commit_pull_requests with repo=acme/parcel-sdk, commits=[\"b1927f35e934\"]\n<untrusted id=\"k7m2p9\" source=\"commit-message\">\nTrack parcels by outsider\n</untrusted id=\"k7m2p9\">\n[withheld by lockdown: commit message body in a public repo; read it at https://github.com/acme/parcel-sdk/commit/b1927f35e93450801ec750d3948baa25e0ce1f62]\n| status | file | + | - |\n|---|---|---|---|\n| M | src/client.ts | 1 | 1 |\n\n```diff\ndiff --git a/src/client.ts b/src/client.ts\nindex 56818bc..93f0495 100644\n--- a/src/client.ts\n+++ b/src/client.ts\n@@ -1,5 +1,5 @@\n export function trackParcel(code: string) {\n-  return code + 'bot';\n+  return code + 'outsider';\n }\n export function followParcel(code: string) {\n   return trackParcel(code);\n```"
+  },
+  {
+    "lockdown": "public",
+    "tool": "get_blame",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts"
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · blame of lines 1-6\nFound 3 line runs from 2 commits in lines 1-6 (6 lines)\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nWindow: since 2025-12-23 (365 days)\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nline  1    74fae9752507  2026-03-01  Dana Lee  Add the parcel client\nline  2    b1927f35e934  2026-08-10  Reader Fortytwo  Track parcels by outsider\nlines 3-6  74fae9752507  2026-03-01  Dana Lee  Add the parcel client\n</untrusted id=\"k7m2p9\">\nNext: explain_history with repo=acme/parcel-sdk, path=src/client.ts, startLine=1, endLine=6"
+  },
+  {
+    "lockdown": "public",
+    "tool": "explain_history",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts",
+      "startLine": 2,
+      "endLine": 2
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · why lines 2-2\nFound 1 commit owning 1 of 1 line\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nWindow: since 2025-12-23 (365 days)\n\n## b1927f35e934 · 2026-08-10 · Reader Fortytwo · 1 of 1 line\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nTrack parcels by outsider\n</untrusted id=\"k7m2p9\">\nPR #4 open into main · labels: tracking · @reader42 (NONE)\n[withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4]\nReview: no decision · 0 comments, 0 review threads\nCloses: #104 open\n[withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/issues/104]\n[withheld by lockdown: written by @reader42 (NONE) in a public repo; read it at https://github.com/acme/parcel-sdk/pull/4]"
+  },
+  {
+    "lockdown": "public",
+    "tool": "search_history",
+    "args": {
+      "query": "public_body_words",
+      "repos": [
+        "parcel-sdk"
+      ]
+    },
+    "isError": false,
+    "text": "# commit messages · public_body_words\nFound 4 commits across 1 repo for \"public_body_words\" (showing 4)\ntruncated: no\n\nWindow: since 2025-12-23 · Index: 6 repos, 37 commits, updated 2026-12-23T12:00:00Z\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nparcel-sdk  b1927f35e934  2026-08-10  Reader Fortytwo  Track parcels by outsider\nparcel-sdk  64aa7a777ddc  2026-05-10  Sam Roe  Track parcels by collaborator\nparcel-sdk  4de555eff4a5  2026-04-10  Dana Lee  Track parcels by owner\nparcel-sdk  e9c3fa6063b7  2026-06-10  Kim Oh (@kimoh)  Track parcels by contributor\n</untrusted id=\"k7m2p9\">\nNext: get_diff with repo and commit for the full message and diff."
+  },
+  {
+    "lockdown": "off",
+    "tool": "get_pull_request",
+    "args": {
+      "repo": "parcel-sdk",
+      "number": 4
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk#4 · <untrusted id=\"k7m2p9\" source=\"pr-title\" author=\"@reader42\" association=\"NONE\">OUTSIDE_WORDS title 4</untrusted id=\"k7m2p9\">\ntruncated: no\n\nURL: https://github.com/acme/parcel-sdk/pull/4\nState: open\nBranches: main <- topic\nAuthor: @reader42 (NONE) · created 2026-09-01T10:00:00Z\nLabels: tracking\nReview: no decision\nSize: 0 files, +0 -0 · 1 commits · 0 comments · 0 review threads\nCloses:\n<untrusted id=\"k7m2p9\" source=\"issue-titles\">\n  - acme/parcel-sdk#104 issue, open: OUTSIDE_WORDS issue — labels: none — https://github.com/acme/parcel-sdk/issues/104\n</untrusted id=\"k7m2p9\">\nDescription:\n<untrusted id=\"k7m2p9\" source=\"pr-body\" author=\"@reader42\" association=\"NONE\">\nOUTSIDE_WORDS description 4. See #104.\n</untrusted id=\"k7m2p9\">\nChanged files (0):"
+  },
+  {
+    "lockdown": "off",
+    "tool": "get_commit_pull_requests",
+    "args": {
+      "repo": "parcel-sdk",
+      "commits": [
+        "4de555eff4a594a3bd93aa70d1567d9addea22bc",
+        "e9c3fa6063b7c5ed73d5dda3fbf527b70cf2fdff",
+        "b1927f35e93450801ec750d3948baa25e0ce1f62",
+        "4310fd919581d8fd1ac39d48fcdd08fd084f00ec"
+      ]
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · pull requests of 4 commits\nFound 4 pull requests for 4 commits\ntruncated: no\n\n<untrusted id=\"k7m2p9\" source=\"pr-titles\">\n4de555eff4a5 Track parcels by owner\n  #1 merged 2026-09-02T10:00:00Z into main Track parcels, change 1 — labels: tracking — https://github.com/acme/parcel-sdk/pull/1\ne9c3fa6063b7 Track parcels by contributor\n  #3 merged 2026-09-02T10:00:00Z into main OUTSIDE_WORDS title 3 — labels: tracking — https://github.com/acme/parcel-sdk/pull/3\nb1927f35e934 Track parcels by outsider\n  #4 open OUTSIDE_WORDS title 4 — labels: tracking — https://github.com/acme/parcel-sdk/pull/4\n4310fd919581 Track parcels by bot\n  #5 merged 2026-09-02T10:00:00Z into main Track parcels, change 5 — labels: tracking — https://github.com/acme/parcel-sdk/pull/5\n</untrusted id=\"k7m2p9\">"
+  },
+  {
+    "lockdown": "off",
+    "tool": "list_commits",
+    "args": {
+      "repo": "parcel-sdk",
+      "perPage": 3
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · commits\n3 commits · page 1, 3 per page · more: page 2\ntruncated: yes, more commits not shown (perPage 3; call again with page=2)\nRef: the default branch (main) · Filters: none\nSearch index: main at b1927f35e934 (refreshed on the server's sync schedule)\n\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nb1927f35e934  2026-08-10T10:00:00Z  Reader Fortytwo  Track parcels by outsider  (indexed)\n4310fd919581  2026-07-10T10:00:00Z  dependabot[bot]  Track parcels by bot\ne9c3fa6063b7  2026-06-10T10:00:00Z  Kim Oh  Track parcels by contributor\n</untrusted id=\"k7m2p9\">"
+  },
+  {
+    "lockdown": "off",
+    "tool": "get_line_history",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts",
+      "startLine": 2,
+      "endLine": 2,
+      "maxCommits": 3
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · history of lines 2-2 from b1927f35e934 (the indexed commit, as read_file serves it)\nFound 3+ commits that changed these lines\ntruncated: yes, older commits not shown (maxCommits 3; raise maxCommits, up to 50, or call again as each range's More line says)\nfirst-parent history; renames followed\n\n## lines 2-2\n\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nb1927f35e934  Track parcels by outsider\n4310fd919581  Track parcels by bot\ne9c3fa6063b7  Track parcels by contributor\n</untrusted id=\"k7m2p9\">\n\nb1927f35e934  2026-08-10T10:00:00Z  Reader Fortytwo\nlines 2-2 here; lines 2-2 before (in 4310fd919581)\n```diff\n- 2      return code + 'bot';\n+   2    return code + 'outsider';\n```\n\n4310fd919581  2026-07-10T10:00:00Z  dependabot[bot]\nlines 2-2 here; lines 2-2 before (in e9c3fa6063b7)\n```diff\n- 2      return code + 'contributor';\n+   2    return code + 'bot';\n```\n\ne9c3fa6063b7  2026-06-10T10:00:00Z  Kim Oh\nlines 2-2 here; lines 2-2 before (in 64aa7a777ddc)\n```diff\n- 2      return code + 'collaborator';\n+   2    return code + 'contributor';\n```\n\nMore: call again with ref=64aa7a777ddc99e8eb26c444f3deb8cd569b94b0, path=src/client.ts, startLine=2, endLine=2"
+  },
+  {
+    "lockdown": "off",
+    "tool": "pull_request_impact",
+    "args": {
+      "repo": "parcel-sdk",
+      "number": 4
+    },
+    "isError": false,
+    "text": "# Impact of acme/parcel-sdk#4\nFound 2 changed symbols in 1 files and 21 dependent edges across 1 repos for \"acme/parcel-sdk#4\" (showing 2 symbols, 21 edges)\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (graph)\n\nPR: #4 · https://github.com/acme/parcel-sdk/pull/4 · open · main <- topic\n<untrusted id=\"k7m2p9\" source=\"pr-title\" author=\"@reader42\" association=\"NONE\">OUTSIDE_WORDS title 4</untrusted id=\"k7m2p9\">\nCompared: merge base b1927f35e934 ... head db2f28b15e0c · 1 file: 1 analysed\nGraph: parcel-sdk at b1927f35e934, at the merge base. Dependents come from that graph.\n\n## Changed symbols: 2 (signature 1 · modified 1)\n- signature  `parcel-sdk::src/client.ts::trackParcel` — `(code: string)` → `(code: string, depot: string)`\nhttps://github.com/acme/parcel-sdk/blob/b1927f35e93450801ec750d3948baa25e0ce1f62/src/client.ts\n- modified   `parcel-sdk::src/client.ts::followParcel`\n\n## Dependents (depth 2): 21 edges from 1 repos\n### Hop 1 (21)\n- `parcel-sdk::src/screens.ts::trackingScreen00` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\nhttps://github.com/acme/parcel-sdk/blob/b1927f35e93450801ec750d3948baa25e0ce1f62/src/screens.ts\n- `parcel-sdk::src/screens.ts::trackingScreen01` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen02` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen03` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen04` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen05` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen06` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen07` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen08` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen09` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen10` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen11` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen12` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen13` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen14` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen15` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen16` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen17` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen18` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts::trackingScreen19` → `parcel-sdk::src/client.ts::trackParcel` (calls) [signature]\n- `parcel-sdk::src/screens.ts` → `parcel-sdk::src/client.ts::trackParcel` (uses) [signature]\n\n## Affected repos: parcel-sdk"
+  },
+  {
+    "lockdown": "off",
+    "tool": "get_diff",
+    "args": {
+      "repo": "parcel-sdk",
+      "commit": "b1927f35e93450801ec750d3948baa25e0ce1f62"
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk · commit b1927f35e934\nFound 1 changed file (+1 -1) in commit b1927f35e934\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nAuthor: Reader Fortytwo · authored 2026-08-10T10:00:00Z · parent 4310fd919581\nPull requests: get_commit_pull_requests with repo=acme/parcel-sdk, commits=[\"b1927f35e934\"]\n<untrusted id=\"k7m2p9\" source=\"commit-message\">\nTrack parcels by outsider\n\nPUBLIC_BODY_WORDS of the outsider.\n</untrusted id=\"k7m2p9\">\n| status | file | + | - |\n|---|---|---|---|\n| M | src/client.ts | 1 | 1 |\n\n```diff\ndiff --git a/src/client.ts b/src/client.ts\nindex 56818bc..93f0495 100644\n--- a/src/client.ts\n+++ b/src/client.ts\n@@ -1,5 +1,5 @@\n export function trackParcel(code: string) {\n-  return code + 'bot';\n+  return code + 'outsider';\n }\n export function followParcel(code: string) {\n   return trackParcel(code);\n```"
+  },
+  {
+    "lockdown": "off",
+    "tool": "get_blame",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts"
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · blame of lines 1-6\nFound 3 line runs from 2 commits in lines 1-6 (6 lines)\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nWindow: since 2025-12-23 (365 days)\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nline  1    74fae9752507  2026-03-01  Dana Lee  Add the parcel client\nline  2    b1927f35e934  2026-08-10  Reader Fortytwo  Track parcels by outsider\nlines 3-6  74fae9752507  2026-03-01  Dana Lee  Add the parcel client\n</untrusted id=\"k7m2p9\">\nNext: explain_history with repo=acme/parcel-sdk, path=src/client.ts, startLine=1, endLine=6"
+  },
+  {
+    "lockdown": "off",
+    "tool": "explain_history",
+    "args": {
+      "repo": "parcel-sdk",
+      "path": "src/client.ts",
+      "startLine": 2,
+      "endLine": 2
+    },
+    "isError": false,
+    "text": "# acme/parcel-sdk/src/client.ts · why lines 2-2\nFound 1 commit owning 1 of 1 line\ntruncated: no\nCommit: b1927f35e93450801ec750d3948baa25e0ce1f62 · 2026-08-10T10:00:00Z (history)\n\nWindow: since 2025-12-23 (365 days)\n\n## b1927f35e934 · 2026-08-10 · Reader Fortytwo · 1 of 1 line\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nTrack parcels by outsider\n</untrusted id=\"k7m2p9\">\nPR #4 open into main · labels: tracking · @reader42 (NONE)\n<untrusted id=\"k7m2p9\" source=\"pr-title\" author=\"@reader42\" association=\"NONE\">OUTSIDE_WORDS title 4</untrusted id=\"k7m2p9\">\nReview: no decision · 0 comments, 0 review threads\nCloses: #104 open\n<untrusted id=\"k7m2p9\" source=\"issue-title\" author=\"@reader42\" association=\"NONE\">OUTSIDE_WORDS issue</untrusted id=\"k7m2p9\">\n<untrusted id=\"k7m2p9\" source=\"pr-body\" author=\"@reader42\" association=\"NONE\">\nOUTSIDE_WORDS description 4. See #104.\n</untrusted id=\"k7m2p9\">"
+  },
+  {
+    "lockdown": "off",
+    "tool": "search_history",
+    "args": {
+      "query": "public_body_words",
+      "repos": [
+        "parcel-sdk"
+      ]
+    },
+    "isError": false,
+    "text": "# commit messages · public_body_words\nFound 4 commits across 1 repo for \"public_body_words\" (showing 4)\ntruncated: no\n\nWindow: since 2025-12-23 · Index: 6 repos, 37 commits, updated 2026-12-23T12:00:00Z\n<untrusted id=\"k7m2p9\" source=\"commit-subjects\">\nparcel-sdk  b1927f35e934  2026-08-10  Reader Fortytwo  Track parcels by outsider\n  [PUBLIC_BODY_WORDS] of the outsider.\nparcel-sdk  64aa7a777ddc  2026-05-10  Sam Roe  Track parcels by collaborator\n  [PUBLIC_BODY_WORDS] of the collaborator.\nparcel-sdk  4de555eff4a5  2026-04-10  Dana Lee  Track parcels by owner\n  [PUBLIC_BODY_WORDS] of the owner.\nparcel-sdk  e9c3fa6063b7  2026-06-10  Kim Oh (@kimoh)  Track parcels by contributor\n  [PUBLIC_BODY_WORDS] of the contributor.\n</untrusted id=\"k7m2p9\">\nNext: get_diff with repo and commit for the full message and diff."
+  }
+]

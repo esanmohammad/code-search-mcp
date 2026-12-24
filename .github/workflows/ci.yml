@@ -1,0 +1,100 @@
+name: CI
+
+# Push to main (post-merge check) and every pull request against main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel in-flight runs for the same ref when a new commit lands.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test knowledge-core
+        # Side-index randomized tests at a small volume here (property 3 histories,
+        # concurrency 3 seeds; the mutation check keeps its own 50 seeds). The full
+        # volume runs locally: npm -w @esankhan3/anvil-knowledge-core run test:property:full
+        env:
+          SIDE_SEEDS: 3
+          SIDE_CONCURRENCY_SEEDS: 3
+        run: npm -w @esankhan3/anvil-knowledge-core test
+
+      # grep_code and ast_grep need zoekt-git-index and zoekt-webserver; their
+      # tests (budgets and ratios in output-v3 among them) run here, and
+      # REQUIRE_ZOEKT=1 makes a missing binary a failure instead of a skip.
+      # The binaries are cached by the build script's hash (it pins the commit).
+      - name: Cache Zoekt binaries
+        id: zoekt-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/code-search-mcp/zoekt/bin
+          key: zoekt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/code-search-mcp/scripts/build-zoekt.sh') }}
+
+      - name: Set up Go (Zoekt build)
+        if: steps.zoekt-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: Build Zoekt
+        if: steps.zoekt-cache.outputs.cache-hit != 'true'
+        run: ZOEKT_BIN_DIR="$HOME/.cache/code-search-mcp/zoekt/bin" packages/code-search-mcp/scripts/build-zoekt.sh
+
+      - name: Find Zoekt and ast-grep
+        # ast-grep comes from code-search-mcp's devDependency @ast-grep/cli, whose
+        # platform binary (@ast-grep/cli-linux-x64-gnu) is an optional dependency in the lockfile.
+        run: |
+          echo "ZOEKT_BIN_DIR=$HOME/.cache/code-search-mcp/zoekt/bin" >> "$GITHUB_ENV"
+          "$HOME/.cache/code-search-mcp/zoekt/bin/zoekt-git-index" -version
+          node_modules/.bin/ast-grep --version
+
+      - name: Test code-search-mcp
+        env:
+          REQUIRE_ZOEKT: '1'
+        run: npm -w @esankhan3/code-search-mcp test
+
+  # The history features run git itself, and server images ship an older git
+  # than the runners do: the same tests on the distribution's git.
+  history-git-2-39:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    steps:
+      # Before the checkout, which then clones with git. util-linux has prlimit,
+      # procps has ps; python3, make and g++ build native modules that ship no binary.
+      - name: Install git and tools
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git util-linux procps python3 make g++
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: |
+          git --version
+          npm run build
+      - name: Test history, clone versions, redaction and graph line text
+        working-directory: packages/code-search-mcp
+        run: node --test dist/__tests__/history-*.test.js dist/__tests__/explain-history.test.js dist/__tests__/clone-versions.test.js dist/__tests__/line-text.test.js

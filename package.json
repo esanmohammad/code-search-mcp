@@ -1,0 +1,28 @@
+{
+  "name": "code-search-mcp-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/esanmohammad/code-search-mcp.git"
+  },
+  "homepage": "https://github.com/esanmohammad/code-search-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/esanmohammad/code-search-mcp/issues"
+  },
+  "workspaces": [
+    "packages/knowledge-core",
+    "packages/code-search-mcp"
+  ],
+  "scripts": {
+    "build": "npm -w @esankhan3/anvil-knowledge-core run build && cd packages/code-search-mcp && node build.mjs",
+    "test": "npm -w @esankhan3/anvil-knowledge-core test && npm -w @esankhan3/code-search-mcp test"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.15.2",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.8.3"
+  }
+}

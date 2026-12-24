@@ -1,0 +1,1284 @@
+[
+ {
+  "name": "natural language, pool fills maxChunks",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/fees/late.ts#lateFee",
+     "score": 0.06818181818181818,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/jobs/overdue.ts#markOverdue",
+     "score": 0.06282051282051282,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/jobs/reminder.ts#sendReminder",
+     "score": 0.05454545454545454,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "how are late returns charged to a reader"
+  },
+  "calls": [
+   [
+    "bm25",
+    "how are late returns charged to a reader",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "how are late returns charged to a reader",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ]
+  ]
+ },
+ {
+  "name": "natural language, pool cut at 15 then expansion",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/shelves/s0.ts#shelve0",
+     "score": 0.05454545454545454,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s1.ts#shelve1",
+     "score": 0.049999999999999996,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s2.ts#shelve2",
+     "score": 0.046153846153846156,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s3.ts#shelve3",
+     "score": 0.04285714285714285,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s4.ts#shelve4",
+     "score": 0.04,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s8.ts#shelve8",
+     "score": 0.03927125506072874,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s9.ts#shelve9",
+     "score": 0.038,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s5.ts#shelve5",
+     "score": 0.0375,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s10.ts#shelve10",
+     "score": 0.0369047619047619,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s11.ts#shelve11",
+     "score": 0.03596837944664032,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s6.ts#shelve6",
+     "score": 0.03529411764705882,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s12.ts#shelve12",
+     "score": 0.03517786561264822,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s13.ts#shelve13",
+     "score": 0.034523809523809526,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s14.ts#shelve14",
+     "score": 0.034,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/shelves/s15.ts#shelve15",
+     "score": 0.03360323886639676,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/holds/queue.ts#nextHold",
+     "score": 0.75,
+     "source": "graph"
+    },
+    {
+     "chunk": "shelf-api/fees/late.ts#lateFee",
+     "score": 0.75,
+     "source": "graph"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 170,
+   "query": "where do returned books go back on the shelves"
+  },
+  "calls": [
+   [
+    "bm25",
+    "where do returned books go back on the shelves",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "where do returned books go back on the shelves",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s0.ts"
+    ],
+    "shelve0"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s1.ts"
+    ],
+    "shelve1"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s2.ts"
+    ],
+    "shelve2"
+   ],
+   [
+    "resolveNodes",
+    "shelve2",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s3.ts"
+    ],
+    "shelve3"
+   ],
+   [
+    "resolveNodes",
+    "shelve3",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s4.ts"
+    ],
+    "shelve4"
+   ],
+   [
+    "resolveNodes",
+    "shelve4",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s8.ts"
+    ],
+    "shelve8"
+   ],
+   [
+    "resolveNodes",
+    "shelve8",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s9.ts"
+    ],
+    "shelve9"
+   ],
+   [
+    "resolveNodes",
+    "shelve9",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s5.ts"
+    ],
+    "shelve5"
+   ],
+   [
+    "resolveNodes",
+    "shelve5",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s10.ts"
+    ],
+    "shelve10"
+   ],
+   [
+    "resolveNodes",
+    "shelve10",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s11.ts"
+    ],
+    "shelve11"
+   ],
+   [
+    "resolveNodes",
+    "shelve11",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s6.ts"
+    ],
+    "shelve6"
+   ],
+   [
+    "resolveNodes",
+    "shelve6",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s12.ts"
+    ],
+    "shelve12"
+   ],
+   [
+    "resolveNodes",
+    "shelve12",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s13.ts"
+    ],
+    "shelve13"
+   ],
+   [
+    "resolveNodes",
+    "shelve13",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s14.ts"
+    ],
+    "shelve14"
+   ],
+   [
+    "resolveNodes",
+    "shelve14",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s15.ts"
+    ],
+    "shelve15"
+   ],
+   [
+    "resolveNodes",
+    "shelve15",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s7.ts"
+    ],
+    "shelve7"
+   ],
+   [
+    "resolveNodes",
+    "shelve7",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s17.ts"
+    ],
+    "shelve17"
+   ],
+   [
+    "resolveNodes",
+    "shelve17",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "shelves/s16.ts"
+    ],
+    "shelve16"
+   ],
+   [
+    "resolveNodes",
+    "shelve16",
+    "shelf-api"
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::shelves/s0.ts::shelve0"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::shelves/s1.ts::shelve1"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "loan-worker",
+      "filePath": "holds/queue.ts",
+      "entityName": "nextHold"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "fees/late.ts",
+      "entityName": "lateFee"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "mixed with phrase tier, per-file cap and vendored copies",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#canRenew",
+     "score": 0.15116550116550118,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewLoan",
+     "score": 0.06258741258741259,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/vendor/dates.ts#addDays",
+     "score": 0.05583333333333333,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/fees/late.ts#lateFee",
+     "score": 0.024999999999999998,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 40,
+   "query": "where does renewLoan check the limit"
+  },
+  "calls": [
+   [
+    "bm25",
+    "where does renewLoan check the limit",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "where does renewLoan check the limit",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "loans/renewal.ts"
+    ],
+    "canRenew"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "vendor/dates.ts"
+    ],
+    "addDays"
+   ],
+   [
+    "resolveNodes",
+    "addDays",
+    "loan-worker"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "fees/late.ts"
+    ],
+    "lateFee"
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::loans/renewal.ts::canRenew"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::fees/late.ts::lateFee"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "loans/renewal.ts",
+      "entityName": "renewLoan"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s1.ts",
+      "entityName": "shelve1"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "identifier: substring tier and exact-symbol pin",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewLoan",
+     "score": 0.1409090909090909,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/loans/renewal.ts#canRenew",
+     "score": 0.07272727272727272,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/fees/late.ts#lateFee",
+     "score": 0.016666666666666666,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "renewLoan"
+  },
+  "calls": [
+   [
+    "bm25",
+    "renewLoan",
+    50,
+    null
+   ],
+   [
+    "substring",
+    "renewLoan",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "loans/renewal.ts"
+    ],
+    "renewLoan"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "fees/late.ts"
+    ],
+    "lateFee"
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::loans/renewal.ts::renewLoan"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::fees/late.ts::lateFee"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "loans/renewal.ts",
+      "entityName": "canRenew"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s1.ts",
+      "entityName": "shelve1"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "two-character identifier: name lookup, then expansion",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "catalog-web/src/card.ts#id",
+     "score": 0.09090909090909091,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/holds/queue.ts#nextHold",
+     "score": 0.018181818181818184,
+     "source": "fused"
+    },
+    {
+     "chunk": "catalog-web/src/search.ts#searchCatalogue",
+     "score": 0.75,
+     "source": "graph"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "id"
+  },
+  "calls": [
+   [
+    "bm25",
+    "id",
+    50,
+    null
+   ],
+   [
+    "name",
+    [
+     "id"
+    ],
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "catalog-web",
+    [
+     "src/card.ts"
+    ],
+    "id"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "holds/queue.ts"
+    ],
+    "nextHold"
+   ],
+   [
+    "neighborEdges",
+    [
+     "catalog-web::src/card.ts::id"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::holds/queue.ts::nextHold"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "catalog-web",
+      "filePath": "src/search.ts",
+      "entityName": "searchCatalogue"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s0.ts",
+      "entityName": "shelve0"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "path query",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewLoan",
+     "score": 0.06666666666666667,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/loans/renewal.ts#canRenew",
+     "score": 0.06363636363636363,
+     "source": "fused"
+    },
+    {
+     "chunk": "shelf-api/fees/late.ts#lateFee",
+     "score": 0.009090909090909092,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "loans/renewal.ts"
+  },
+  "calls": [
+   [
+    "bm25",
+    "loans/renewal.ts",
+    50,
+    null
+   ],
+   [
+    "substring",
+    "loans/renewal.ts",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "loans/renewal.ts"
+    ],
+    "renewLoan"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "fees/late.ts"
+    ],
+    "lateFee"
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::loans/renewal.ts::renewLoan"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::fees/late.ts::lateFee"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "loans/renewal.ts",
+      "entityName": "canRenew"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s1.ts",
+      "entityName": "shelve1"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "error code with repo and filter",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewalLimit",
+     "score": 0.06742424242424241,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/jobs/overdue.ts#markOverdue",
+     "score": 0.06363636363636363,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/jobs/reminder.ts#sendReminder",
+     "score": 0.75,
+     "source": "graph"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "ERR_LOAN_LIMIT"
+  },
+  "calls": [
+   [
+    "bm25",
+    "ERR_LOAN_LIMIT",
+    50,
+    "(repoName IN ('shelf-api','loan-worker')) AND (language IN ('typescript'))"
+   ],
+   [
+    "substring",
+    "ERR_LOAN_LIMIT",
+    20,
+    "(repoName IN ('shelf-api','loan-worker')) AND (language IN ('typescript'))"
+   ],
+   [
+    "vector",
+    {
+     "limit": 50,
+     "filter": "(repoName IN ('shelf-api','loan-worker')) AND (language IN ('typescript'))"
+    }
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "loans/renewal.ts"
+    ],
+    "renewalLimit"
+   ],
+   [
+    "resolveNodes",
+    "renewalLimit",
+    "shelf-api"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "jobs/overdue.ts"
+    ],
+    "markOverdue"
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::jobs/overdue.ts::markOverdue"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "loan-worker",
+      "filePath": "jobs/reminder.ts",
+      "entityName": "sendReminder"
+     }
+    ],
+    "(repoName IN ('shelf-api','loan-worker')) AND (language IN ('typescript'))"
+   ]
+  ]
+ },
+ {
+  "name": "one leg only keeps its raw scores",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "loan-worker/jobs/overdue.ts#markOverdue",
+     "score": 20,
+     "source": "bm25"
+    },
+    {
+     "chunk": "loan-worker/jobs/reminder.ts#sendReminder",
+     "score": 19.8,
+     "source": "bm25"
+    },
+    {
+     "chunk": "loan-worker/holds/queue.ts#nextHold",
+     "score": 19.6,
+     "source": "bm25"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "how does the overdue job pick loans"
+  },
+  "calls": [
+   [
+    "bm25",
+    "how does the overdue job pick loans",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "how does the overdue job pick loans",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "jobs/overdue.ts"
+    ],
+    "markOverdue"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "jobs/reminder.ts"
+    ],
+    "sendReminder"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "holds/queue.ts"
+    ],
+    "nextHold"
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::jobs/overdue.ts::markOverdue"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::jobs/reminder.ts::sendReminder"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::holds/queue.ts::nextHold"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s0.ts",
+      "entityName": "shelve0"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "token budget",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "loan-worker/jobs/reminder.ts#sendReminder",
+     "score": 0.07272727272727272,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/jobs/overdue.ts#markOverdue",
+     "score": 0.049999999999999996,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 20,
+   "query": "how are reminders sent before the due date"
+  },
+  "calls": [
+   [
+    "bm25",
+    "how are reminders sent before the due date",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "how are reminders sent before the due date",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "jobs/reminder.ts"
+    ],
+    "sendReminder"
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "jobs/overdue.ts"
+    ],
+    "markOverdue"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "loans/renewal.ts"
+    ],
+    "renewLoan"
+   ],
+   [
+    "nodesInFiles",
+    "shelf-api",
+    [
+     "fees/late.ts"
+    ],
+    "lateFee"
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::jobs/reminder.ts::sendReminder"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::jobs/overdue.ts::markOverdue"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::loans/renewal.ts::renewLoan"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "shelf-api::fees/late.ts::lateFee"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "loans/renewal.ts",
+      "entityName": "canRenew"
+     },
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s1.ts",
+      "entityName": "shelve1"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "vector+graph mode",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "loan-worker/holds/queue.ts#nextHold",
+     "score": 0.9,
+     "source": "vector"
+    },
+    {
+     "chunk": "catalog-web/src/search.ts#searchCatalogue",
+     "score": 0.891,
+     "source": "vector"
+    },
+    {
+     "chunk": "catalog-web/src/card.ts#id",
+     "score": 0.75,
+     "source": "graph"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "how does the hold queue work"
+  },
+  "calls": [
+   [
+    "phrase",
+    "how does the hold queue work",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ],
+   [
+    "nodesInFiles",
+    "loan-worker",
+    [
+     "holds/queue.ts"
+    ],
+    "nextHold"
+   ],
+   [
+    "nodesInFiles",
+    "catalog-web",
+    [
+     "src/search.ts"
+    ],
+    "searchCatalogue"
+   ],
+   [
+    "neighborEdges",
+    [
+     "loan-worker::holds/queue.ts::nextHold"
+    ]
+   ],
+   [
+    "neighborEdges",
+    [
+     "catalog-web::src/search.ts::searchCatalogue"
+    ]
+   ],
+   [
+    "lookup",
+    [
+     {
+      "repoName": "shelf-api",
+      "filePath": "shelves/s0.ts",
+      "entityName": "shelve0"
+     },
+     {
+      "repoName": "catalog-web",
+      "filePath": "src/card.ts",
+      "entityName": "id"
+     }
+    ],
+    null
+   ]
+  ]
+ },
+ {
+  "name": "vector+bm25 mode",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "catalog-web/src/card.ts#id",
+     "score": 0.06818181818181818,
+     "source": "fused"
+    },
+    {
+     "chunk": "catalog-web/src/search.ts#searchCatalogue",
+     "score": 0.05454545454545454,
+     "source": "fused"
+    },
+    {
+     "chunk": "loan-worker/holds/queue.ts#nextHold",
+     "score": 0.016666666666666666,
+     "source": "fused"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "how does catalogue search work"
+  },
+  "calls": [
+   [
+    "bm25",
+    "how does catalogue search work",
+    50,
+    null
+   ],
+   [
+    "phrase",
+    "how does catalogue search work",
+    20,
+    null
+   ],
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ]
+  ]
+ },
+ {
+  "name": "bm25 mode",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewLoan",
+     "score": 1,
+     "source": "exact"
+    },
+    {
+     "chunk": "shelf-api/loans/renewal.ts#canRenew",
+     "score": 20,
+     "source": "bm25"
+    },
+    {
+     "chunk": "shelf-api/vendor/dates.ts#addDays",
+     "score": 19.4,
+     "source": "bm25"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "renewLoan"
+  },
+  "calls": [
+   [
+    "bm25",
+    "renewLoan",
+    50,
+    null
+   ],
+   [
+    "substring",
+    "renewLoan",
+    20,
+    null
+   ]
+  ]
+ },
+ {
+  "name": "vector mode",
+  "result": {
+   "chunks": [
+    {
+     "chunk": "shelf-api/loans/renewal.ts#renewalLimit",
+     "score": 0.9,
+     "source": "vector"
+    },
+    {
+     "chunk": "shelf-api/loans/renewal.ts#canRenew",
+     "score": 0.891,
+     "source": "vector"
+    },
+    {
+     "chunk": "shelf-api/vendor/dates.ts#addDays",
+     "score": 0.873,
+     "source": "vector"
+    }
+   ],
+   "graphContext": "",
+   "totalTokens": 30,
+   "query": "how does renewal work"
+  },
+  "calls": [
+   [
+    "vector",
+    {
+     "limit": 50
+    }
+   ]
+  ]
+ }
+]

@@ -1,0 +1,85 @@
+# code-search-mcp with Docker Compose (2.20 or newer). From this folder:
+#
+#   Hosted embedder:      OPENAI_API_KEY=sk-... CODE_SEARCH_AUTH_API_KEYS=$(openssl rand -hex 32) docker compose up -d
+#   Local Ollama, no key: CODE_SEARCH_AUTH_API_KEYS=$(openssl rand -hex 32) docker compose --profile with-ollama up -d
+#
+# Settings come from your shell or a .env file beside this one (see .env.example).
+# The variables listed without a value are passed through only when set.
+# GPU for Ollama: see docs/deployment.md#docker-compose.
+
+services:
+  code-search:
+    build:
+      context: ../..
+      dockerfile: packages/code-search-mcp/Dockerfile
+    ports:
+      - "${CODE_SEARCH_PORT:-3100}:3100"
+    volumes:
+      - code-search-data:/data
+      - ${REPOS_PATH:-./repos}:/repos:ro
+      # Keeps a github:<org> source's clones across restarts.
+      - code-search-clones:/root/.code-search
+    environment:
+      - CODE_SEARCH_DATA_DIR=/data
+      - CODE_SEARCH_AUTH_MODE=${CODE_SEARCH_AUTH_MODE:-api-key}
+      - CODE_SEARCH_EMBEDDING_PROVIDER=${CODE_SEARCH_EMBEDDING_PROVIDER:-auto}
+      - CODE_SEARCH_RERANKER_PROVIDER=${CODE_SEARCH_RERANKER_PROVIDER:-none}
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+      - CODE_SEARCH_AUTH_API_KEYS
+      - CODE_SEARCH_AUTH_JWT_SECRET
+      - CODE_SEARCH_EMBEDDING_API_KEY
+      - CODE_SEARCH_EMBEDDING_BASE_URL
+      - CODE_SEARCH_EMBEDDING_MODEL
+      - CODE_SEARCH_EMBEDDING_DIMENSIONS
+      - CODE_SEARCH_EMBEDDING_HEADERS
+      - OPENAI_API_KEY
+      - MISTRAL_API_KEY
+      - VOYAGE_API_KEY
+      - GEMINI_API_KEY
+      - CODE_SEARCH_RERANKER_MODEL
+      - CODE_SEARCH_RERANKER_API_KEY
+      - CODE_SEARCH_RERANKER_BASE_URL
+      - COHERE_API_KEY
+      - CODE_SEARCH_REINDEX_INTERVAL
+      - CODE_SEARCH_LLM_MODE
+      - CODE_SEARCH_LLM_PROVIDER
+      - CODE_SEARCH_LLM_MODEL
+      - CODE_SEARCH_LLM_API_KEY
+      - CODE_SEARCH_LLM_BASE_URL
+      - ANTHROPIC_API_KEY
+      - GITHUB_TOKEN
+    depends_on:
+      # Only with --profile with-ollama; ignored otherwise.
+      ollama-models:
+        condition: service_completed_successfully
+        required: false
+    restart: unless-stopped
+
+  # Optional: a local Ollama for embeddings (--profile with-ollama). CPU by default.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [with-ollama]
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Pulls the embedding model once, then exits (later runs find it in the volume).
+  ollama-models:
+    image: ollama/ollama:latest
+    profiles: [with-ollama]
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_EMBEDDING_MODEL:-bge-m3}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  code-search-data:
+  code-search-clones:
+  ollama-models:

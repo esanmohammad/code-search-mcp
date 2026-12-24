@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
+  <title id="t">code-search-mcp</title>
+  <desc id="d">MCP server for semantic code search across all your repositories, for Claude Code, Cursor and other AI coding agents.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b2e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c9cff"/>
+      <stop offset="1" stop-color="#5fd4c4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+
+  <!-- Mark: three linked repo nodes inside a search lens (as in banner.svg) -->
+  <g transform="translate(250 270) scale(1.45)">
+    <circle r="78" fill="none" stroke="url(#accent)" stroke-width="10"/>
+    <line x1="56" y1="56" x2="104" y2="104" stroke="url(#accent)" stroke-width="16" stroke-linecap="round"/>
+    <g stroke="#c9d4ff" stroke-width="4" stroke-linecap="round">
+      <line x1="-30" y1="-18" x2="26" y2="-30"/>
+      <line x1="-30" y1="-18" x2="0" y2="34"/>
+      <line x1="26" y1="-30" x2="0" y2="34"/>
+    </g>
+    <circle cx="-30" cy="-18" r="13" fill="#7c9cff"/>
+    <circle cx="26" cy="-30" r="13" fill="#5fd4c4"/>
+    <circle cx="0" cy="34" r="13" fill="#c9d4ff"/>
+  </g>
+
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="470" y="238" fill="#f0f3fa" font-size="84" font-weight="700" letter-spacing="-2">code-search-mcp</text>
+    <text x="474" y="306" fill="#c9d4ff" font-size="38" font-weight="600">MCP server for semantic code search</text>
+    <text x="474" y="354" fill="#c9d4ff" font-size="38" font-weight="600">across all your repositories</text>
+    <text x="474" y="414" fill="#a9b4cc" font-size="28">For Claude Code, Cursor and other AI coding agents</text>
+  </g>
+
+  <rect x="96" y="500" width="1088" height="2" fill="url(#accent)" opacity="0.6"/>
+  <g font-family="Menlo, Consolas, monospace" font-size="23" fill="#7c9cff">
+    <text x="640" y="560" text-anchor="middle">hybrid search · grep · call graph · impact analysis · cross-repo links</text>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/*.md
+**/.env
+**/.env.*
+!**/.env.example
+**/.DS_Store
+.claude

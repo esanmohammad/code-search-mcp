@@ -1,0 +1,291 @@
+[
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-tools"
+    },
+    "text": "Found 5 places in 2 repos for \"isbn-tools\" (npm) (showing 2)\ntruncated: no\nrepos: shelf-web 4, loans-api 1\n\nDeclared by: isbn-tools package.json (version 2.4.1)\n\n| Repo | Version | Direct | Scope | Where | Declared |\n|---|---|---|---|---|---|\n| loans-api |  | direct | prod | package.json | ^1.9.0 in package.json |\n| shelf-web | 2.4.1 | direct | prod | package-lock.json | ^2.3.0 in package.json |\n| shelf-web | 2.4.1 | direct | prod | services/fines/pnpm-lock.yaml (importer services/fines) | ^2.0.0 in services/fines/package.json |\n| shelf-web | 2.1.0 | direct | prod | apps/admin/yarn.lock | ^2.1.0 in apps/admin/package.json |\n| shelf-web | 1.9.0 | transitive | dev | package-lock.json |  |"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-tools",
+      "response_format": "concise"
+    },
+    "text": "Found 5 places in 2 repos for \"isbn-tools\" (npm) (showing 2)\ntruncated: no\nrepos: shelf-web 4, loans-api 1\n\nloans-api: ^1.9.0 declared direct prod\nshelf-web: 2.4.1 direct prod; 2.1.0 direct prod; 1.9.0 transitive dev"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-tools",
+      "version": "^2.0.0"
+    },
+    "text": "Found 4 places in 2 repos for \"isbn-tools\" (npm); version ^2.0.0 (range): 1 repo matches (showing 2)\ntruncated: no\nrepos: shelf-web 3, loans-api 1\n\nDeclared by: isbn-tools package.json (version 2.4.1)\n\n| Repo | Version | Direct | Scope | Where | Declared |\n|---|---|---|---|---|---|\n| shelf-web | 2.4.1 | direct | prod | package-lock.json | ^2.3.0 in package.json |\n| shelf-web | 2.4.1 | direct | prod | services/fines/pnpm-lock.yaml (importer services/fines) | ^2.0.0 in services/fines/package.json |\n| shelf-web | 2.1.0 | direct | prod | apps/admin/yarn.lock | ^2.1.0 in apps/admin/package.json |\n\nNot compared with the version filter: 1 entry without a resolved version (loans-api package.json, no lockfile, declares ^1.9.0). Omit version to list them."
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-tools",
+      "version": "^2.0.0",
+      "response_format": "concise"
+    },
+    "text": "Found 4 places in 2 repos for \"isbn-tools\" (npm); version ^2.0.0 (range): 1 repo matches (showing 2)\ntruncated: no\nrepos: shelf-web 3, loans-api 1\n\nloans-api: (^1.9.0 declared, not compared)\nshelf-web: 2.4.1 direct prod; 2.1.0 direct prod"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "example.org/x/rpc",
+      "ecosystem": "go"
+    },
+    "text": "Found 2 places in 2 repos for \"example.org/x/rpc\" (go) (showing 2)\ntruncated: no\nrepos: loans-api 1, shelf-web 1\n\n| Repo | Version | Direct | Scope | Where | Declared |\n|---|---|---|---|---|---|\n| loans-api | v1.60.0 | direct |  | go.mod |  |\n| shelf-web | v1.68.0 | transitive |  | services/loans/go.mod |  |"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "example.org/x/rpc",
+      "ecosystem": "go",
+      "response_format": "concise"
+    },
+    "text": "Found 2 places in 2 repos for \"example.org/x/rpc\" (go) (showing 2)\ntruncated: no\nrepos: loans-api 1, shelf-web 1\n\nloans-api: v1.60.0 direct\nshelf-web: v1.68.0 transitive"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "example.org/acme/ledger"
+    },
+    "text": "Found 1 place in 1 repo for \"example.org/acme/ledger\" (go) (showing 1)\ntruncated: no\n\n| Repo | Version | Direct | Scope | Where | Declared |\n|---|---|---|---|---|---|\n| shelf-web | v1.4.0 → ../ledger (path) | direct |  | services/loans/go.mod |  |"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "example.org/acme/ledger",
+      "response_format": "concise"
+    },
+    "text": "Found 1 place in 1 repo for \"example.org/acme/ledger\" (go) (showing 1)\ntruncated: no\n\nshelf-web: v1.4.0 → ../ledger (path) direct"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "acme/*",
+      "repos": [
+        "shelf-web",
+        "nowhere"
+      ]
+    },
+    "text": "Found 2 places in 1 repo for \"acme/*\" (composer) (showing 1)\ntruncated: no\nmissing: nowhere (unknown repo)\n\n| Repo | Package | Version | Direct | Scope | Where | Declared |\n|---|---|---|---|---|---|---|\n| shelf-web | acme/logger | v3.2.0 | direct | prod | web/composer.lock | ^3.0 in web/composer.json |\n| shelf-web | acme/checker | dev-main | direct | dev | web/composer.lock | ^1.0 in web/composer.json |"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "acme/*",
+      "repos": [
+        "shelf-web",
+        "nowhere"
+      ],
+      "response_format": "concise"
+    },
+    "text": "Found 2 places in 1 repo for \"acme/*\" (composer) (showing 1)\ntruncated: no\nmissing: nowhere (unknown repo)\n\nshelf-web: acme/logger v3.2.0 direct prod; acme/checker dev-main direct dev"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-toolz",
+      "repos": "shelf-web"
+    },
+    "text": "Found 0 places in 0 repos for \"isbn-toolz\" (all ecosystems)\ntruncated: no\ncoverage: shelf-web: inventory at 89b4b1f060f7\n\nDid you mean: isbn-tools"
+  },
+  {
+    "tool": "find_package_usage",
+    "args": {
+      "package": "isbn-toolz",
+      "repos": "shelf-web",
+      "response_format": "concise"
+    },
+    "text": "Found 0 places in 0 repos for \"isbn-toolz\" (all ecosystems)\ntruncated: no\ncoverage: shelf-web: inventory at 89b4b1f060f7\n\nDid you mean: isbn-tools"
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web"
+    },
+    "text": "# shelf-web dependencies\nFound 11 direct dependencies in 7 manifests (1 of them of unknown directness; showing 11; 2 transitive not shown: direct:false or all:true)\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\n## npm · package.json · lockfile package-lock.json (v3, 4 packages)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| barcode-utils | (path) | prod | file:../barcode-utils | path ../barcode-utils |\n| isbn-tools | 2.4.1 | prod | ^2.3.0 | registry · declared by isbn-tools |\n| test-runner | 2.1.8 | dev | ^2.1.0 | registry |\n\n## pypi · requirements-dev.txt\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| pytest | 8.3.4 | dev |  | registry |\n\n## npm · apps/admin/package.json · lockfile yarn.lock (yarn-v1, 1 package)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| isbn-tools | 2.1.0 | prod | ^2.1.0 | registry · declared by isbn-tools |\n\n## npm · packages/kiosk/package.json · lockfile package-lock.json (v3, 4 packages)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| tiny-ui | 1.2.0 | prod | ^1.0.0 | private registry npm.acme.example |\n\n## npm · services/fines/package.json · lockfile pnpm-lock.yaml (v9.0, 1 package)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| isbn-tools | 2.4.1 | prod | ^2.0.0 | registry · declared by isbn-tools |\n\n## go · services/loans/go.mod (module example.org/acme/loans, go 1.22)\n| Module | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| example.org/acme/ledger | v1.4.0 → ../ledger |  | require | replaced by path ../ledger |\n\n## composer · web/composer.json · lockfile composer.lock (2 packages)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| acme/logger | v3.2.0 | prod | ^3.0 | registry |\n| php |  | prod | ^8.2 | platform |\n| acme/checker | dev-main | dev | ^1.0 | registry |\n\nAlso found, not supported in 3.0.0: build/pom.xml\nCould not read: linked/package.json (not a regular file inside the repo)"
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web",
+      "response_format": "concise"
+    },
+    "text": "# shelf-web dependencies\nFound 11 direct dependencies in 7 manifests (1 of them of unknown directness; 2 transitive not shown: direct:false or all:true)\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\ncomposer: 3 dependencies (2 prod, 1 dev) in web/composer.json\ngo: 1 dependency in services/loans/go.mod\nnpm: 6 dependencies (5 prod, 1 dev) in 4 manifests\npypi: 1 dependency (1 dev) in requirements-dev.txt\n\nAlso found, not supported in 3.0.0: build/pom.xml\nCould not read: linked/package.json (not a regular file inside the repo)\nNames and versions: response_format \"detailed\", or find_package_usage for one package."
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web",
+      "all": true,
+      "ecosystem": "npm",
+      "path": "packages"
+    },
+    "text": "# shelf-web dependencies\nFound 1 dependency (1 direct, 0 transitive) in 1 manifest (showing 1)\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\n## npm · packages/kiosk/package.json · lockfile package-lock.json (v3, 4 packages)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| tiny-ui | 1.2.0 | prod | ^1.0.0 | private registry npm.acme.example |"
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web",
+      "all": true,
+      "ecosystem": "npm",
+      "path": "packages",
+      "response_format": "concise"
+    },
+    "text": "# shelf-web dependencies\nFound 1 dependency (1 direct, 0 transitive) in 1 manifest\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nnpm: 1 dependency (1 prod; 1 direct) in packages/kiosk/package.json\nNames and versions: response_format \"detailed\", or find_package_usage for one package."
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web",
+      "direct": false
+    },
+    "text": "# shelf-web dependencies\nFound 2 transitive dependencies in 2 manifests (showing 2)\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\n## npm · package.json · lockfile package-lock.json (v3, 4 packages)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| isbn-tools | 1.9.0 | dev |  | registry · declared by isbn-tools |\n\n## go · services/loans/go.mod (module example.org/acme/loans, go 1.22)\n| Module | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| example.org/x/rpc | v1.68.0 |  | require | proxy |\n\nAlso found, not supported in 3.0.0: build/pom.xml\nCould not read: linked/package.json (not a regular file inside the repo)"
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "shelf-web",
+      "direct": false,
+      "response_format": "concise"
+    },
+    "text": "# shelf-web dependencies\nFound 2 transitive dependencies in 2 manifests\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\ngo: 1 dependency in services/loans/go.mod\nnpm: 1 dependency (1 dev) in package.json\n\nAlso found, not supported in 3.0.0: build/pom.xml\nCould not read: linked/package.json (not a regular file inside the repo)\nNames and versions: response_format \"detailed\", or find_package_usage for one package."
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "loans-api"
+    },
+    "text": "# loans-api dependencies\nFound 2 direct dependencies in 2 manifests (showing 2)\ntruncated: no\nCommit: 6bc2e29de5d0d1d392359964efeb2186544eb858 · 2026-12-01T00:00:00Z (inventory)\n\n## go · go.mod (module example.org/acme/api, go 1.16) (transitive list incomplete: go < 1.17)\n| Module | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| example.org/x/rpc | v1.60.0 |  | require | proxy |\n\n## npm · package.json (no lockfile: declared constraints only)\n| Package | Version | Scope | Declared | Source |\n|---|---|---|---|---|\n| isbn-tools |  | prod | ^1.9.0 | registry · declared by isbn-tools |"
+  },
+  {
+    "tool": "get_repo_dependencies",
+    "args": {
+      "repo": "loans-api",
+      "response_format": "concise"
+    },
+    "text": "# loans-api dependencies\nFound 2 direct dependencies in 2 manifests\ntruncated: no\nCommit: 6bc2e29de5d0d1d392359964efeb2186544eb858 · 2026-12-01T00:00:00Z (inventory)\n\ngo: 1 dependency in go.mod\nnpm: 1 dependency (1 prod) in package.json\nNames and versions: response_format \"detailed\", or find_package_usage for one package."
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "path": "services/loans"
+    },
+    "text": "# Owners of services/loans/ in shelf-web\nFound 2 sources: CODEOWNERS, 2 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nThree sources, shown separately and never merged. Team names are not validated: the server cannot see team membership or whether a team exists.\n\n## CODEOWNERS (.github/CODEOWNERS)\nRule for services/loans/ (last match wins): line 2 `/services/loans/` → @acme/circulation @abyron\nOverridden by it: line 1 `*` → @acme/core\nFiles under services/loans/ by owning rule (5 files):\n| Rule | Owners | Files |\n|---|---|---|\n| line 2 `/services/loans/` | @acme/circulation @abyron | 3 |\n| line 3 `*.sql` | @acme/records | 1 |\n| line 4 `/services/loans/generated/` | (no owners: left unowned) | 1 |\nIgnored by GitHub: CODEOWNERS (root) — .github/CODEOWNERS is used first.\nSkipped lines (GitHub skips invalid lines too): line 5 (character ranges are not supported).\n\n## Catalog (catalog-info.yaml)\nNearest catalog file: services/loans/catalog-info.yaml\n| File | Kind | Name | Owner (as written) | System | Lifecycle |\n|---|---|---|---|---|---|\n| services/loans/catalog-info.yaml | Component | loans-service | group:default/circulation | lending | production |\n| services/loans/catalog-info.yaml | API | loans-rest | front-desk | lending |  |\nOther catalog entities in this repo: 1 (call without path to list them)\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner circulation; CODEOWNERS @acme/circulation @abyron → same\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner front-desk; CODEOWNERS @acme/circulation @abyron → differs\n\n## Git authorship\nGit authorship unavailable: history is off on this server."
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "path": "services/loans",
+      "response_format": "concise"
+    },
+    "text": "# Owners of services/loans/ in shelf-web\nFound 2 sources: CODEOWNERS, 2 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nCODEOWNERS: line 2 /services/loans/ → @acme/circulation @abyron (3 of 5 files)\nCatalog: Component loans-service → group:default/circulation (services/loans/catalog-info.yaml); drift same\nCatalog: API loans-rest → front-desk (services/loans/catalog-info.yaml); drift differs\nGit authorship unavailable: history is off on this server."
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "path": "services/loans/schema.sql",
+      "authors": false
+    },
+    "text": "# Owners of services/loans/schema.sql in shelf-web\nFound 2 sources: CODEOWNERS, 2 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nThree sources, shown separately and never merged. Team names are not validated: the server cannot see team membership or whether a team exists.\n\n## CODEOWNERS (.github/CODEOWNERS)\nRule for services/loans/schema.sql (last match wins): line 3 `*.sql` → @acme/records\nOverridden by it: line 2 `/services/loans/` → @acme/circulation @abyron; line 1 `*` → @acme/core\nIgnored by GitHub: CODEOWNERS (root) — .github/CODEOWNERS is used first.\nSkipped lines (GitHub skips invalid lines too): line 5 (character ranges are not supported).\n\n## Catalog (catalog-info.yaml)\nNearest catalog file: services/loans/catalog-info.yaml\n| File | Kind | Name | Owner (as written) | System | Lifecycle |\n|---|---|---|---|---|---|\n| services/loans/catalog-info.yaml | Component | loans-service | group:default/circulation | lending | production |\n| services/loans/catalog-info.yaml | API | loans-rest | front-desk | lending |  |\nOther catalog entities in this repo: 1 (call without path to list them)\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner circulation; CODEOWNERS @acme/circulation @abyron → same\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner front-desk; CODEOWNERS @acme/circulation @abyron → differs"
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "path": "services/loans/schema.sql",
+      "authors": false,
+      "response_format": "concise"
+    },
+    "text": "# Owners of services/loans/schema.sql in shelf-web\nFound 2 sources: CODEOWNERS, 2 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nCODEOWNERS: line 3 *.sql → @acme/records\nCatalog: Component loans-service → group:default/circulation (services/loans/catalog-info.yaml); drift same\nCatalog: API loans-rest → front-desk (services/loans/catalog-info.yaml); drift differs"
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "authors": false
+    },
+    "text": "# Owners of shelf-web\nFound 2 sources: CODEOWNERS, 3 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nThree sources, shown separately and never merged. Team names are not validated: the server cannot see team membership or whether a team exists.\n\n## CODEOWNERS (.github/CODEOWNERS)\nRule for the repo root (last match wins): line 1 `*` → @acme/core\nFiles under the repo by owning rule (23 files):\n| Rule | Owners | Files |\n|---|---|---|\n| line 1 `*` | @acme/core | 18 |\n| line 2 `/services/loans/` | @acme/circulation @abyron | 3 |\n| line 3 `*.sql` | @acme/records | 1 |\n| line 4 `/services/loans/generated/` | (no owners: left unowned) | 1 |\nIgnored by GitHub: CODEOWNERS (root) — .github/CODEOWNERS is used first.\nSkipped lines (GitHub skips invalid lines too): line 5 (character ranges are not supported).\n\n## Catalog (catalog-info.yaml)\n| File | Kind | Name | Owner (as written) | System | Lifecycle |\n|---|---|---|---|---|---|\n| catalog-info.yaml | System | lending | core |  |  |\n| services/loans/catalog-info.yaml | Component | loans-service | group:default/circulation | lending | production |\n| services/loans/catalog-info.yaml | API | loans-rest | front-desk | lending |  |\nCatalog vs CODEOWNERS for catalog-info.yaml: catalog owner core; CODEOWNERS @acme/core → same\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner circulation; CODEOWNERS @acme/circulation @abyron → same\nCatalog vs CODEOWNERS for services/loans/catalog-info.yaml: catalog owner front-desk; CODEOWNERS @acme/circulation @abyron → differs"
+  },
+  {
+    "tool": "get_owners",
+    "args": {
+      "repo": "shelf-web",
+      "authors": false,
+      "response_format": "concise"
+    },
+    "text": "# Owners of shelf-web\nFound 2 sources: CODEOWNERS, 3 catalog entities\ntruncated: no\nCommit: 89b4b1f060f7fb17a3361d082c198b5183b80ea0 · 2026-12-01T00:00:00Z (inventory)\n\nCODEOWNERS: line 1 * → @acme/core (18 of 23 files)\nCatalog: System lending → core (catalog-info.yaml); drift same\nCatalog: Component loans-service → group:default/circulation (services/loans/catalog-info.yaml); drift same\nCatalog: API loans-rest → front-desk (services/loans/catalog-info.yaml); drift differs"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "circulation"
+    },
+    "text": "Found 2 repos for owner \"circulation\" (last name part, case-insensitive): CODEOWNERS in 2 repos, catalog-info in 1 repo (showing 2)\ntruncated: no\nrepos: shelf-web 2, loans-api 1\n\nNot validated: the server cannot see team membership or whether a team exists. The two sources often use different names.\n\n| Repo | CODEOWNERS rules naming it (files owned) | Catalog entities naming it | Drift |\n|---|---|---|---|\n| loans-api | @acme/circulation: line 1 `*` (5 of 5) |  | differs: CODEOWNERS @acme/circulation |\n| shelf-web | @acme/circulation: line 2 `/services/loans/` (3 of 23) | Component loans-service (group:default/circulation) | same, differs: CODEOWNERS @acme/circulation @abyron, same |"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "circulation",
+      "response_format": "concise"
+    },
+    "text": "Found 2 repos for owner \"circulation\" (last name part, case-insensitive): CODEOWNERS in 2 repos, catalog-info in 1 repo (showing 2)\ntruncated: no\nrepos: shelf-web 2, loans-api 1\n\nloans-api: codeowners line 1 (5 files); drift differs\nshelf-web: codeowners line 2 (3 files); catalog Component loans-service; drift same, differs"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "@acme/core",
+      "source": "codeowners"
+    },
+    "text": "Found 1 repo for owner \"@acme/core\" (last name part, case-insensitive): CODEOWNERS in 1 repo, catalog-info in 0 repos (showing 1)\ntruncated: no\n\nNot validated: the server cannot see team membership or whether a team exists. The two sources often use different names.\n\n| Repo | CODEOWNERS rules naming it (files owned) | Catalog entities naming it | Drift |\n|---|---|---|---|\n| shelf-web | @acme/core: line 1 `*` (18 of 23) |  | same, differs: CODEOWNERS @acme/circulation @abyron, same |"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "@acme/core",
+      "source": "codeowners",
+      "response_format": "concise"
+    },
+    "text": "Found 1 repo for owner \"@acme/core\" (last name part, case-insensitive): CODEOWNERS in 1 repo, catalog-info in 0 repos (showing 1)\ntruncated: no\n\nshelf-web: codeowners line 1 (18 files); drift same, differs"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "*",
+      "drift": "differs"
+    },
+    "text": "Found 2 repos with drift differs (showing 2)\ntruncated: no\n\nNot validated: the server cannot see team membership or whether a team exists. The two sources often use different names.\n\n| Repo | CODEOWNERS rules naming it (files owned) | Catalog entities naming it | Drift |\n|---|---|---|---|\n| loans-api | line 1 → @acme/circulation | Component loans-api (lending-platform) | differs: CODEOWNERS @acme/circulation |\n| shelf-web | line 2 → @acme/circulation @abyron | API loans-rest (front-desk) | same, differs: CODEOWNERS @acme/circulation @abyron, same |"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "*",
+      "drift": "differs",
+      "response_format": "concise"
+    },
+    "text": "Found 2 repos with drift differs (showing 2)\ntruncated: no\n\nloans-api: codeowners line 1; catalog Component loans-api; drift differs\nshelf-web: codeowners line 2; catalog API loans-rest; drift same, differs"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "circus"
+    },
+    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed; index_status lists them)\n\nKnown owner names that start alike: circulation"
+  },
+  {
+    "tool": "find_owned_by",
+    "args": {
+      "owner": "circus",
+      "response_format": "concise"
+    },
+    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed; index_status lists them)\n\nKnown owner names that start alike: circulation"
+  }
+]

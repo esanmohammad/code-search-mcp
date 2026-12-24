@@ -1,0 +1,88 @@
+{
+  "name": "@esankhan3/code-search-mcp",
+  "version": "3.0.0",
+  "mcpName": "io.github.esanmohammad/code-search-mcp",
+  "description": "MCP server for code search across all your repositories: semantic and exact search, call graphs and impact analysis for Claude Code, Cursor and other AI coding agents.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "code-search",
+    "semantic-search",
+    "semantic-code-search",
+    "code-intelligence",
+    "ai-agents",
+    "coding-agent",
+    "claude",
+    "claude-code",
+    "cursor",
+    "rag",
+    "embeddings",
+    "tree-sitter",
+    "zoekt",
+    "call-graph",
+    "impact-analysis",
+    "developer-tools",
+    "github",
+    "codebase",
+    "monorepo",
+    "llm",
+    "self-hosted"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.1"
+  },
+  "bin": {
+    "code-search-mcp": "./dist/index.js",
+    "code-search": "./dist/cli/index.js",
+    "code-search-daemon": "./dist/daemon/index.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "!dist/__tests__",
+    "scripts/smoke"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "tsc -b --watch",
+    "test": "node --test dist/__tests__/*.test.js",
+    "smoke": "bash scripts/smoke/run-smoke.sh"
+  },
+  "dependencies": {
+    "@esankhan3/anvil-agent-core": "^0.5.4",
+    "@esankhan3/anvil-knowledge-core": "^1.1.0",
+    "@grpc/grpc-js": "1.14.7",
+    "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "yaml": "^2.8.3"
+  },
+  "optionalDependencies": {
+    "@lancedb/lancedb-darwin-arm64": "0.27.2",
+    "@lancedb/lancedb-darwin-x64": "0.27.2",
+    "@lancedb/lancedb-linux-x64-gnu": "0.27.2",
+    "@lancedb/lancedb-linux-arm64-gnu": "0.27.2",
+    "@lancedb/lancedb-win32-x64-msvc": "0.27.2"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "0.51.4",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@types/node": "^22.15.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/esanmohammad/code-search-mcp.git",
+    "directory": "packages/code-search-mcp"
+  },
+  "homepage": "https://github.com/esanmohammad/code-search-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/esanmohammad/code-search-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
