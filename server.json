@@ -9,13 +9,13 @@
     "subfolder": "packages/code-search-mcp"
   },
   "websiteUrl": "https://github.com/esanmohammad/code-search-mcp#readme",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@esankhan3/code-search-mcp",
-      "version": "3.0.0",
+      "version": "3.0.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -40,7 +40,15 @@
           "description": "Embedder: auto picks a base URL, then a provider key, then a running Ollama",
           "format": "string",
           "default": "auto",
-          "choices": ["auto", "ollama", "openai", "voyage", "codestral", "gemini", "openai-compatible"]
+          "choices": [
+            "auto",
+            "ollama",
+            "openai",
+            "voyage",
+            "codestral",
+            "gemini",
+            "openai-compatible"
+          ]
         },
         {
           "name": "OPENAI_API_KEY",
@@ -85,7 +93,13 @@
           "description": "Re-ranker. Without this the server re-ranks with Ollama qwen2.5-coder:7b, which must be pulled",
           "format": "string",
           "default": "none",
-          "choices": ["none", "ollama", "cohere", "voyage", "openai-compatible"]
+          "choices": [
+            "none",
+            "ollama",
+            "cohere",
+            "voyage",
+            "openai-compatible"
+          ]
         },
         {
           "name": "GITHUB_TOKEN",

@@ -1,6 +1,6 @@
 {
   "name": "@esankhan3/code-search-mcp",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "mcpName": "io.github.esanmohammad/code-search-mcp",
   "description": "MCP server for code search across all your repositories: semantic and exact search, call graphs and impact analysis for Claude Code, Cursor and other AI coding agents.",
   "keywords": [
@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@esankhan3/anvil-agent-core": "^0.5.4",
-    "@esankhan3/anvil-knowledge-core": "^1.1.0",
+    "@esankhan3/anvil-knowledge-core": "^1.1.1",
     "@grpc/grpc-js": "1.14.7",
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.1 - 2026-12-24
+
+Depends on `@esankhan3/anvil-knowledge-core` 1.1.1.
+
+### Fixed
+
+- The index generation file is replaced atomically (knowledge-core 1.1.1), so a
+  process watching it never reads a half-written value and reloads for nothing.
+- The `bin` entries are written the way npm expects, so publishing no longer
+  rewrites them.
+
 ## 3.0.0 - 2026-12-23
 
 Depends on `@esankhan3/anvil-knowledge-core` 1.1.0.
