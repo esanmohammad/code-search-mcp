@@ -84,13 +84,13 @@ describe('code-search-mcp argv', () => {
 
   it('indexing.auto_index off: a missing index is not built at start (CODE_SEARCH_AUTO_INDEX=0 or --no-indexing.auto-index)', async () => {
     for (const [args, extra] of [
-      [['--serve', ws, '--port', '47383', '--project', 'noauto'], { CODE_SEARCH_AUTO_INDEX: '0' }],
-      [['--serve', ws, '--port', '47383', '--project', 'noauto', '--no-indexing.auto-index'], {}],
+      [['--serve', ws, '--port', '47401', '--project', 'noauto'], { CODE_SEARCH_AUTO_INDEX: '0' }],
+      [['--serve', ws, '--port', '47401', '--project', 'noauto', '--no-indexing.auto-index'], {}],
     ] as Array<[string[], Record<string, string>]>) {
       const p = spawnProc(BIN.mcp, args, { ...env, ...extra });
       try {
         await p.waitForStderr(/auto_index is off — not building one at start/);
-        const status = await getJson('http://127.0.0.1:47383/status');
+        const status = await getJson('http://127.0.0.1:47401/status');
         assert.equal(status.body.indexReady, false);
         assert.equal(status.body.indexing.status, 'idle', JSON.stringify(status.body.indexing));
         assert.equal(existsSync(join(root, 'data', 'noauto', 'index_stats.json')), false);
