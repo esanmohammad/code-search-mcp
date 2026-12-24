@@ -287,7 +287,10 @@ describe('runner', () => {
       assert.equal(r.stopped, why);
       assert.equal(r.matches.length, 1);
       assert.ok(Date.now() - started < 15_000);
-      assert.equal(alive(Number(readFileSync(pidFile, 'utf8'))), false);
+      // A killed process can linger for a moment until it is reaped: wait up to 5 s for it to go.
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      for (let i = 0; i < 100 && alive(pid); i++) await new Promise((res) => setTimeout(res, 50));
+      assert.equal(alive(pid), false);
       Object.assign(STREAM_LIMITS, limits);
     });
   }
