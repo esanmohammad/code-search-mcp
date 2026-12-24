@@ -156,7 +156,7 @@ export function spawnProc(bin: string, args: string[], env: NodeJS.ProcessEnv, c
     stdout: () => out,
     stderr: () => err,
     exited,
-    waitForStderr: (re, ms = 20_000) => waitFor(() => re.test(err), ms, `stderr ${re}\n--- stderr ---\n${err}`),
+    waitForStderr: (re, ms = WAIT_MS) => waitFor(() => re.test(err), ms, `stderr ${re}\n--- stderr ---\n${err}`),
     kill: () => { try { child.kill('SIGKILL'); } catch { /* gone */ } },
   };
 }
@@ -171,7 +171,10 @@ export async function run(bin: string, args: string[], env: NodeJS.ProcessEnv, c
   return { code, stdout: p.stdout(), stderr: p.stderr() };
 }
 
-export async function waitFor(fn: () => boolean | Promise<boolean>, ms = 20_000, what = 'condition'): Promise<void> {
+/** Default wait for a spawned process: 3x longer on CI, where small shared runners start servers slowly. */
+export const WAIT_MS = process.env.CI ? 60_000 : 20_000;
+
+export async function waitFor(fn: () => boolean | Promise<boolean>, ms = WAIT_MS, what = 'condition'): Promise<void> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     try { if (await fn()) return; } catch { /* retry */ }
