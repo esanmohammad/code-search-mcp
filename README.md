@@ -8,6 +8,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933" alt="Node.js 20 or newer">
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-server-6e56cf" alt="MCP server"></a>
+  <a href="https://glama.ai/mcp/servers/esanmohammad/code-search-mcp"><img src="https://glama.ai/mcp/servers/esanmohammad/code-search-mcp/badges/score.svg" alt="code-search-mcp MCP server on Glama"></a>
 </p>
 
 **code-search-mcp** is an open-source **MCP server for code search**. It gives
