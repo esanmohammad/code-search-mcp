@@ -127,13 +127,29 @@ spec:
     assert.deepEqual(file.problems, [{ doc: 0, reason: 'over 200 documents, the rest not read' }]);
   });
 
-  it('parses a 100,000-key map in under 2 s', () => {
-    let text = entity('big') + 'extra:\n';
-    for (let i = 0; i < 100_000; i++) text += `  k${i}: 1\n`;
-    const started = process.cpuUsage();
-    const file = parseCatalogFile(text, 'catalog-info.yaml');
-    assert.ok(cpuMs(started) < 2000);
-    assert.equal(file.entities.length, 1);
+  it('parses a 100,000-key map in linear time (at most 15x the time of 10,000 keys)', () => {
+    const text = (n: number): string => {
+      let t = entity('big') + 'extra:\n';
+      for (let i = 0; i < n; i++) t += `  k${i}: 1\n`;
+      return t;
+    };
+    // CPU time of this process, best of 3 after a warm-up: independent of machine speed and other suites.
+    const best = (input: string): number => {
+      let ms = Infinity;
+      for (let run = 0; run < 3; run++) {
+        const started = process.cpuUsage();
+        parseCatalogFile(input, 'catalog-info.yaml');
+        ms = Math.min(ms, cpuMs(started));
+      }
+      return ms;
+    };
+    const small = text(10_000);
+    const large = text(100_000);
+    parseCatalogFile(small, 'catalog-info.yaml');
+    const tSmall = Math.max(best(small), 5);
+    const tLarge = best(large);
+    assert.ok(tLarge <= 15 * tSmall, `10,000 keys ${tSmall.toFixed(1)} ms, 100,000 keys ${tLarge.toFixed(1)} ms`);
+    assert.equal(parseCatalogFile(large, 'catalog-info.yaml').entities.length, 1);
   });
 
   it('refuses an alias bomb and deep nesting', () => {

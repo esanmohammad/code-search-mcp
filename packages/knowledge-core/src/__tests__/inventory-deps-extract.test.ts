@@ -185,14 +185,26 @@ describe('scrub', () => {
 });
 
 describe('YAML limits', () => {
-  it('reads a 100,000-key map in under 2 s', () => {
-    const keys = Array.from({ length: 100_000 }, (_, i) => `k${i}: 1`).join('\n');
-    // CPU time of this test process: other suites running at once do not count.
-    const started = process.cpuUsage();
-    const parsed = parseYarnBerry(`__metadata:\n  version: 8\n${keys}\n`);
-    const { user, system } = process.cpuUsage(started);
-    assert.ok((user + system) / 1000 < 2_000);
-    assert.deepEqual(parsed.packages, []);
+  it('reads a 100,000-key map in linear time (at most 15x the time of 10,000 keys)', () => {
+    const text = (n: number) => `__metadata:\n  version: 8\n${Array.from({ length: n }, (_, i) => `k${i}: 1`).join('\n')}\n`;
+    // CPU time of this process, best of 3 after a warm-up: independent of machine speed and other suites.
+    const cpuMs = (input: string): number => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run++) {
+        const started = process.cpuUsage();
+        parseYarnBerry(input);
+        const { user, system } = process.cpuUsage(started);
+        best = Math.min(best, (user + system) / 1000);
+      }
+      return best;
+    };
+    const small = text(10_000);
+    const large = text(100_000);
+    parseYarnBerry(small);
+    const tSmall = Math.max(cpuMs(small), 5);
+    const tLarge = cpuMs(large);
+    assert.ok(tLarge <= 15 * tSmall, `10,000 keys ${tSmall.toFixed(1)} ms, 100,000 keys ${tLarge.toFixed(1)} ms`);
+    assert.deepEqual(parseYarnBerry(large).packages, []);
   });
 
   it('refuses an alias bomb', () => {
