@@ -35,9 +35,9 @@
     "node": ">=20.18.1"
   },
   "bin": {
-    "code-search-mcp": "./dist/index.js",
-    "code-search": "./dist/cli/index.js",
-    "code-search-daemon": "./dist/daemon/index.js"
+    "code-search-mcp": "dist/index.js",
+    "code-search": "dist/cli/index.js",
+    "code-search-daemon": "dist/daemon/index.js"
   },
   "exports": {
     ".": "./dist/index.js"
