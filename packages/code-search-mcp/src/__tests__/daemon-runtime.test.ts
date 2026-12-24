@@ -76,7 +76,7 @@ describe('daemon', { skip: process.platform === 'win32' }, () => {
 
       await new Promise((r) => setTimeout(r, 2_000));
       gens.delete(startGen);
-      assert.equal(gens.size, 2, `one index run (graph + embed phases) per batch, saw ${gens.size} generation bumps`);
+      assert.equal(gens.size, 2, `one index run (graph + embed phases) per batch, saw ${gens.size} generation bumps: ${[...gens].join(' ')}\n${wrapper.stderr().slice(mark)}`);
       assert.equal((wrapper.stderr().slice(mark).match(/reindex started \(watcher\)/g) ?? []).length, 1);
     } finally {
       clearInterval(poll);

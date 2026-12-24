@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `index_generation` is replaced atomically, so a reader polling it no longer
+  sees a truncated file while a reindex writes it.
+
 ## 1.1.0 - 2026-12-23
 
 The retrieval engine of `@esankhan3/code-search-mcp` 3.0.0.

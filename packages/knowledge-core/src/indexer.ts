@@ -1785,10 +1785,11 @@ async function sideIndexCalibration(
 
 /** Bump the change-signal read replicas poll on their freshness TTL. Written
  *  after every completed write phase (buildKB, embedChunks) — non-fatal, the
- *  in-process invalidate still covers the writer's own cache. */
+ *  in-process invalidate still covers the writer's own cache. Replaced
+ *  atomically, so a reader polling it never sees a truncated file. */
 async function bumpIndexGeneration(blobs: BlobStorePort, where: string, log: (msg: string) => void, run: RunTrace): Promise<void> {
   try {
-    await blobs.putJson('index_generation', { generation: Date.now(), updatedAt: new Date().toISOString() });
+    await putJsonAtomically(blobs, 'index_generation', { generation: Date.now(), updatedAt: new Date().toISOString() });
     run.bumps++;
     log(`index generation bumped (${where})`);
   } catch (err) {

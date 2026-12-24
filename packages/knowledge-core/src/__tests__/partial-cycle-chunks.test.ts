@@ -13,12 +13,12 @@
 
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { buildKBFromPath, getBlobStore, getGraphStore, invalidateRetriever, KnowledgeIndexer, loadKnowledgeConfig } from '@esankhan3/anvil-knowledge-core';
+import { buildKBFromPath, getBlobStore, getGraphStore, getKnowledgeBasePath, invalidateRetriever, KnowledgeIndexer, loadKnowledgeConfig } from '@esankhan3/anvil-knowledge-core';
 import type { CodeChunk } from '@esankhan3/anvil-knowledge-core';
 import { indexedRepoNames, iterateRepoChunks } from '../repo-chunks.js';
 
@@ -73,6 +73,8 @@ describe('partial cycle — chunk carry-forward', () => {
     await buildKBFromPath(project, root, { onProgress: () => {} });
     const gen1 = await getBlobStore(project).getJson<{ generation: number }>('index_generation');
     assert.ok(gen1?.generation, 'cycle 1 bumps index_generation');
+    const genFile = join(getKnowledgeBasePath(project), 'index_generation');
+    const genInode = statSync(genFile).ino;
     const c1 = await readChunks(project);
     assert.ok(c1.some((c) => c.repoName === 'repoB'), 'cycle 1 has repoB');
     assert.ok(c1.some((c) => c.entityName === 'doomedFn'), 'cycle 1 has doomedFn');
@@ -89,6 +91,8 @@ describe('partial cycle — chunk carry-forward', () => {
     assert.ok(logs.some((m) => m.includes('Skipping repoB')), 'repoB skipped — not re-cloned/re-parsed');
     const gen2 = await getBlobStore(project).getJson<{ generation: number }>('index_generation');
     assert.ok(gen2!.generation > gen1!.generation, 'cycle 2 advances the generation read replicas poll');
+    assert.notEqual(statSync(genFile).ino, genInode,
+      'index_generation is renamed into place, so a polling reader never sees a truncated file');
     const c2 = await readChunks(project);
 
     assert.ok(c2.some((c) => c.repoName === 'repoB' && c.entityName === 'calmFnB'),
