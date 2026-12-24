@@ -1,7 +1,9 @@
 name: Release
 
 # Triggers on `vX.Y.Z` tag pushes. Bump the changed packages' versions in their
-# package.json, commit, then `git tag v3.0.0 && git push --tags`.
+# package.json, commit, push main, then `git tag v3.0.0 && git push origin v3.0.0`.
+# The tests don't run again here: the job waits for CI (ci.yml) of the tagged
+# commit and publishes only if that run succeeded.
 # scripts/publish-changed.mjs publishes only the packages whose version isn't
 # already on the npm registry, so an unchanged package is skipped.
 # Needs the repository secret NPM_TOKEN (set it before the first tag:
@@ -16,9 +18,30 @@ jobs:
     permissions:
       # contents: write → softprops/action-gh-release creates the GitHub Release
       # id-token: write → npm provenance OIDC token (sigstore attestation)
+      # actions: read → read the CI run of the tagged commit
       contents: write
       id-token: write
+      actions: read
     steps:
+      # A tag on a red or untested commit must not publish. Only the push-to-main
+      # run counts. Waits up to 60 min; fails after 10 min if there is no run.
+      - name: Wait for CI on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ((i = 0; i <= 120; i++)); do
+            state=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push \
+              --limit 1 --json status,conclusion --jq '.[0] | if . == null then "none" else "\(.status) \(.conclusion)" end') || state=error
+            echo "CI for $GITHUB_SHA: $state"
+            case "$state" in
+              'completed success') exit 0 ;;
+              completed*) echo "::error::CI did not succeed on $GITHUB_SHA ($state) — refusing to publish"; exit 1 ;;
+              none) if ((i >= 20)); then echo "::error::no CI run for $GITHUB_SHA — push the commit to main before tagging it"; exit 1; fi ;;
+            esac
+            sleep 30
+          done
+          echo "::error::CI for $GITHUB_SHA did not finish in 60 minutes — refusing to publish"; exit 1
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -32,14 +55,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      # A tag on a red commit must not publish. Zoekt-backed tests skip here
-      # (no binaries); CI runs them with REQUIRE_ZOEKT=1.
-      - name: Test
-        env:
-          SIDE_SEEDS: 3
-          SIDE_CONCURRENCY_SEEDS: 3
-        run: npm -w @esankhan3/anvil-knowledge-core test && npm -w @esankhan3/code-search-mcp test
 
       # code-search-mcp ships three bin entries
       # (code-search-mcp / code-search / code-search-daemon).

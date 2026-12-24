@@ -89,10 +89,15 @@ check. It needs Ollama with `bge-m3` and `qwen2.5-coder:7b`.
 
 1. Bump the changed packages' `version` in their `package.json` (and
    `version` plus `packages[0].version` in the root `server.json` when
-   code-search-mcp changes), update the `CHANGELOG.md` files, commit, then
-   `git tag vX.Y.Z && git push origin vX.Y.Z`. The release workflow tests,
-   builds and publishes the changed packages to npm (it needs the repository
-   secret `NPM_TOKEN`).
+   code-search-mcp changes), update the `CHANGELOG.md` files, commit and push
+   to `main`. Tag only after that push: `git tag vX.Y.Z && git push origin
+   vX.Y.Z`. The release workflow runs no tests itself: it waits (up to 60
+   minutes) for the CI run of the tagged commit on `main`, then builds and
+   publishes the changed packages to npm (it needs the repository secret
+   `NPM_TOKEN`). It publishes nothing if that run failed, was cancelled (a
+   newer push to `main` cancels the one in progress) or never ran. In that
+   case get CI green on the tagged commit (re-run its CI run), then re-run the
+   release.
 2. Publish the new version to the
    [MCP Registry](https://registry.modelcontextprotocol.io) once npm serves it.
    The registry checks that `mcpName` in
