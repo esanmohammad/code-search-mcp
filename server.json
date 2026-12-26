@@ -9,13 +9,13 @@
     "subfolder": "packages/code-search-mcp"
   },
   "websiteUrl": "https://github.com/esanmohammad/code-search-mcp#readme",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@esankhan3/code-search-mcp",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

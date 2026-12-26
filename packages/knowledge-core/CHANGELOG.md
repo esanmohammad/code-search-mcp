@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.1.2 - 2026-12-26
+
+### Fixed
+
+- **Code graph: `uses` edges for imports of later files.** A named import got
+  its `uses` edge while symbols were still being registered, so an import of a
+  symbol defined in a file that sorts later had none, in full builds and in
+  incremental updates. The edges are now emitted after every file's symbols
+  are registered. A call, type or parent name defined in two imported files
+  now resolves to the first id in string order, so the graph no longer depends
+  on file order. Graph build version 3: the first index run rebuilds every
+  repo's graph once (no re-chunking or embedding calls).
+- An incremental graph update stored each edge from an unchanged file into a
+  changed one twice; it is stored once.
+- **Inventory: repositories with no commits** get ok, empty dependency and
+  ownership records instead of failed ones ("parser error"). Dependency and
+  ownership records are version 2, so the first index run extracts every
+  repo's records once more; the store reads both versions meanwhile.
+- **One entry per name@version** in npm and yarn v1 lockfiles when a package
+  is also installed under an alias (pnpm already did this). An install under
+  the package's own name drops the alias; a package installed only under an
+  alias keeps it; a dependency declared by alias keeps its label. A transitive
+  alias install next to an own-name install is found by the real name only.
+- **Unchanged empty repositories are skipped.** A repository with no commits
+  was treated as changed on every index run (chunked, graphed and its
+  inventory extracted again). It is now recorded as empty (`emptyRepo` in
+  `index_meta.json`) and skipped while it still has no commits; its first
+  commit indexes it as a first index.
+
+### Upgrading and rolling back
+
+- Expect a longer first index run after upgrading: every graph is rebuilt and
+  every inventory record extracted once. Rolling back to 1.1.1 costs the same
+  once more (1.1.1 treats a build-3 graph as stale and rewrites version 2
+  records as version 1).
+
 ## 1.1.1 - 2026-12-24
 
 ### Fixed

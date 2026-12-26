@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.0.2 - 2026-12-26
+
+Depends on `@esankhan3/anvil-knowledge-core` 1.1.2. Its first index run
+rebuilds every code graph and extracts every inventory record once, so it
+takes longer than usual (no re-chunking or embedding calls).
+
+### Fixed
+
+- `find_callers` with `relations: ["uses"]` (and the other graph tools) find
+  callers that import from a file sorting after their own (knowledge-core
+  1.1.2, graph build 3). Incremental updates no longer store some edges twice.
+- `get_repo_dependencies`, `get_owners` and the coverage lines of
+  `find_package_usage` and `find_owned_by` say "empty repository, no commits"
+  for a repository without commits, which now has ok inventory records.
+  `get_owners` no longer says such a repository's history is not migrated yet.
+- Answers that count repos without an inventory record no longer say
+  `index_status` lists them; they name the tool whose per-repo answer says why.
+- Dependency counts: one entry per name@version in npm and yarn v1 lockfiles
+  when a package is also installed under an alias (knowledge-core 1.1.2).
+- `pull_request_impact` in concise format writes dependent-edge sources in the
+  pull request's own repo as `path::symbol`, without repeating the repo.
+- `find_owned_by`: "(showing N)" and the `truncated:` line count the rows the
+  answer holds after the token cut, and the cut no longer rebuilds the whole
+  answer for each row it drops.
+- **History** (`CODE_SEARCH_HISTORY_DAYS`): repositories with no commits are
+  counted on their own instead of as pending and failing, and are never
+  offered for migration. `migrate-state.json` has `totals.empty`,
+  `index_status` adds "(N empty repos have no commits and are not counted)",
+  and `code_search_history_repos` has a `state="empty"` series. Failing
+  entries an earlier release wrote for them are cleared. "Empty" is read from
+  the clone's version name, so a clone whose updates keep failing since it was
+  cloned empty also shows as empty; its update error stays in the sync log.
+- Unchanged empty repositories are no longer re-indexed on every run
+  (knowledge-core 1.1.2).
+
 ## 3.0.1 - 2026-12-24
 
 Depends on `@esankhan3/anvil-knowledge-core` 1.1.1.
