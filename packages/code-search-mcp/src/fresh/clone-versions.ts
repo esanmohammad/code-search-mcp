@@ -12,7 +12,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { retryEinval } from '../fs-retry.js';
 import { parseOrigin } from '../repo-identity.js';
 import { redactToken, runNice, runTimed, type RunFn } from '../git-exec.js';
@@ -102,6 +102,11 @@ export async function readHead(dir: string): Promise<{ commit: string; branch?: 
     if (m && m[2] === `refs/heads/${branch}`) return { commit: m[1].toLowerCase(), branch };
   }
   return { commit: '', branch };
+}
+
+/** A versioned clone of a repo with no commit, by its version's name (no git process); false for a folder that is not a link. */
+async function emptyClone(dir: string): Promise<boolean> {
+  try { return VERSION_RE.exec(basename(await retryEinval(() => readlink(dir))))?.[2] === NO_COMMIT; } catch { return false; }
 }
 
 /** "org/repo" of the clone's origin, as written (null when it has none GitHub-shaped). */
@@ -731,7 +736,8 @@ export interface CloneUpdateIo {
  * sync cycle `--cycle` across org runs, migrationConcurrency at once, none
  * started after migrationStartCutoffMs, none while the data disk is short) and
  * migrated clones get maintenance gc when due. A pending clone not migrated
- * this run gets the usual depth-1 update. Progress goes to
+ * this run gets the usual depth-1 update, as does an empty one (no commit:
+ * nothing to migrate, counted on its own). Progress goes to
  * `<data dir>/history/migrate-state.json`.
  */
 export async function cloneUpdateMain(argv: string[], io: CloneUpdateIo = {}): Promise<number> {
@@ -809,7 +815,7 @@ export async function cloneUpdateMain(argv: string[], io: CloneUpdateIo = {}): P
     const candidates: string[] = [];
     for (const folder of folders) {
       if (validFolder(folder) && !backedOff(folder) && await stat(join(rootDir, folder, '.git')).then(() => true, () => false)
-        && !(await cloneReady(join(rootDir, folder)))) candidates.push(folder);
+        && !(await cloneReady(join(rootDir, folder))) && !(await emptyClone(join(rootDir, folder)))) candidates.push(folder);
       else normQ.push(folder);
     }
     const failed = (f: string): number => (failingOf(f)?.failures ?? 0) > 0 ? 1 : 0;
@@ -910,13 +916,8 @@ export async function cloneUpdateMain(argv: string[], io: CloneUpdateIo = {}): P
         lock: ctx.lock, deadline: ctx.lockedAt + HISTORY_LIMITS.migrationDeadlineMs,
       });
       if (r.empty) {
-        // Not a migration: left pending, and not tried again for a day (a later migration clears the entry).
-        let f = failingOf(folder);
-        if (!f) { f = { folder, failures: 0, lastError: '', lastTry: '' }; state.failing.push(f); }
-        f.failures = Math.max(f.failures, HISTORY_LIMITS.failuresBeforeBackoff);
-        f.lastError = 'empty repository';
-        f.lastTry = iso(now());
-        err(`[history] ${folder} is empty; left pending`);
+        // Its version names a commit but the origin has none: not a migration, and not a failure.
+        err(`[history] ${folder} is empty; left as it is`);
         return r.outcome;
       }
       state.migratedThisCycle++;
@@ -980,9 +981,13 @@ export async function cloneUpdateMain(argv: string[], io: CloneUpdateIo = {}): P
       const all = await cloneFolders(rootDir);
       const known = new Set(all);
       let ready = 0;
-      for (const f of all) if (await cloneReady(join(rootDir, f))) ready++;
-      state.totals = { ready, pending: all.length - ready };
-      state.failing = state.failing.filter((f) => known.has(f.folder));
+      const empty = new Set<string>();
+      for (const f of all) {
+        if (await cloneReady(join(rootDir, f))) ready++;
+        else if (await emptyClone(join(rootDir, f))) empty.add(f);
+      }
+      state.totals = { ready, pending: all.length - ready - empty.size, empty: empty.size };
+      state.failing = state.failing.filter((f) => known.has(f.folder) && !empty.has(f.folder));
       const release = await guard.reserve(0).catch(() => null);
       release?.();
     }

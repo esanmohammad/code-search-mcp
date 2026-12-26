@@ -481,6 +481,7 @@ export async function collectHistoryMetrics(index: CommitIndexState | undefined)
   if (state?.lastRun) {
     m.repos.set(state.totals.ready, { state: 'ready' });
     m.repos.set(state.totals.pending, { state: 'pending' });
+    m.repos.set(state.totals.empty ?? 0, { state: 'empty' });
     if (state.freeBytes > 0) m.freeBytes.set(state.freeBytes);
   }
   for (const [outcome, total] of Object.entries(state?.migrations ?? {})) m.migrations.set(total, { outcome });

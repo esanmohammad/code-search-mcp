@@ -214,7 +214,8 @@ export interface MigrateState {
   lastRun: string;
   migratedThisCycle: number;
   gcThisCycle: number;
-  totals: { ready: number; pending: number };
+  /** `empty`: clones with no commit, in neither other count (absent in a file an older release wrote). */
+  totals: { ready: number; pending: number; empty?: number };
   failing: FailingFolder[];
   pauseReason: PauseReason;
   /** Migration attempts by outcome, over all cycles. */
@@ -239,7 +240,7 @@ export const migrateStatePath = (env: NodeJS.ProcessEnv = process.env): string =
 
 export function emptyMigrateState(cycle: string): MigrateState {
   return {
-    v: 1, cycle, lastRun: '', migratedThisCycle: 0, gcThisCycle: 0, totals: { ready: 0, pending: 0 },
+    v: 1, cycle, lastRun: '', migratedThisCycle: 0, gcThisCycle: 0, totals: { ready: 0, pending: 0, empty: 0 },
     failing: [], pauseReason: null, freeBytes: 0, needBytes: HISTORY_LIMITS.diskFloorBytes,
   };
 }

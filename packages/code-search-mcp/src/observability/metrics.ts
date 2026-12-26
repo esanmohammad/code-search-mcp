@@ -194,7 +194,7 @@ export const metrics = {
  *  a server with history off shows none. */
 export function historyMetrics() {
   return {
-    repos: registry.register(new Gauge('code_search_history_repos', 'Repo clones by history state (ready or pending), as of the last sync.')),
+    repos: registry.register(new Gauge('code_search_history_repos', 'Repo clones by history state (ready, pending or empty: no commit), as of the last sync.')),
     migrations: registry.register(new Counter('code_search_history_migrations_total', 'Clone migrations to full history by outcome.')),
     freeBytes: registry.register(new Gauge('code_search_data_free_bytes', 'Free bytes on the data disk, as of the last sync.')),
     indexLastSync: registry.register(new Gauge('code_search_commit_index_last_sync_timestamp_seconds', 'When the commit index last completed a pass, in Unix seconds.')),

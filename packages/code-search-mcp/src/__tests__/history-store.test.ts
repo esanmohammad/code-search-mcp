@@ -11,8 +11,8 @@ import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import {
@@ -21,7 +21,8 @@ import {
 } from '../fresh/clone-versions.js';
 import {
   DiskGuard, HISTORY_LIMITS, RECLAIM_FILE, historyOn, historyState, needBytes, readMarker, readMigrateState, resetHistoryWarnings,
-  writeMarker, type MigrateState,
+  writeMarker, writeMigrateState,
+  emptyMigrateState, type MigrateState,
 } from '../history/store.js';
 import { gitEnv, runNice, type RunFn } from '../git-exec.js';
 import { GitHubClient } from '../github/client.js';
@@ -349,7 +350,7 @@ describe('migration counts in the state file', () => {
     await pendingClone('a');
     await cli(['a'], { args: ['--cycle', 'c1'] });
     assert.deepEqual(state().migrations, { migrated: 1 });
-    assert.deepEqual(state().totals, { ready: 1, pending: 0 });
+    assert.deepEqual(state().totals, { ready: 1, pending: 0, empty: 0 });
 
     await pendingClone('b');
     const seen: MigrateState[] = [];
@@ -360,7 +361,7 @@ describe('migration counts in the state file', () => {
     assert.deepEqual(state().migrations, { migrated: 1, failed: 1 });
     assert.equal(state().migratedThisCycle, 0);
     // What was on disk while c2 was running.
-    assert.deepEqual(seen[0].totals, { ready: 1, pending: 0 });
+    assert.deepEqual(seen[0].totals, { ready: 1, pending: 0, empty: 0 });
     assert.notEqual(seen[0].lastRun, '');
   });
 });
@@ -447,7 +448,7 @@ describe('per-cycle caps (U7)', () => {
     assert.deepEqual(new Set(log.order.slice(125)), new Set(byPush(runB).slice(0, 25)));
     const s = state();
     assert.equal(s.migratedThisCycle, 150);
-    assert.deepEqual(s.totals, { ready: 150, pending: 100 });
+    assert.deepEqual(s.totals, { ready: 150, pending: 100, empty: 0 });
     // A new cycle starts counting again.
     await cli(runB, { args: ['--cycle', '2026-12-23T12:00:00Z'], extra });
     assert.equal(log.order.length, 250);
@@ -469,7 +470,7 @@ describe('per-cycle caps (U7)', () => {
     assert.equal(state().pauseReason, 'time');
   });
 
-  it('an empty repo is not counted as migrated, stays pending and is skipped next run', async () => {
+  it('a migration that finds an empty repo behind a version with a commit: not migrated, not failing, tried again next run', async () => {
     const empty = ['e1', 'e2', 'e3'];
     const pending = ['p1', 'p2', 'p3', 'p4', 'p5'];
     for (const n of [...empty, ...pending]) fakeFolder(n);
@@ -486,15 +487,14 @@ describe('per-cycle caps (U7)', () => {
     const s = state();
     assert.equal(s.migratedThisCycle, 5);
     assert.equal(s.migrations?.migrated, 5);
-    assert.deepEqual(s.totals, { ready: 5, pending: 3 });
-    assert.deepEqual(s.failing.map((f) => [f.folder, f.failures, f.lastError]).sort(),
-      empty.map((f) => [f, HISTORY_LIMITS.failuresBeforeBackoff, 'empty repository']));
-    for (const f of empty) assert.ok(first.errs.includes(`[history] ${f} is empty; left pending`));
+    assert.deepEqual(s.totals, { ready: 5, pending: 3, empty: 0 });
+    assert.deepEqual(s.failing, []);
+    for (const f of empty) assert.ok(first.errs.includes(`[history] ${f} is empty; left as it is`));
     assert.ok(!first.errs.some((l) => /migrated e\d/.test(l)));
-    // Next run (a new cycle): the empty ones are backed off, the migrated ones are ready.
+    // Next run (a new cycle): only the three are tried again, the migrated ones are ready.
     log.order.length = 0;
     await cli([...empty, ...pending], { args: ['--cycle', 'e-2'], extra });
-    assert.deepEqual(log.order, []);
+    assert.deepEqual([...log.order].sort(), empty);
     assert.equal(state().migratedThisCycle, 0);
   });
 
@@ -712,7 +712,7 @@ describe('clone-update over 20 repos, two org runs, one cycle (I3)', () => {
     const s = state();
     assert.equal(s.cycle, 'cy1');
     assert.equal(s.migratedThisCycle, 12);
-    assert.deepEqual(s.totals, { ready: 12, pending: 8 });
+    assert.deepEqual(s.totals, { ready: 12, pending: 8, empty: 0 });
     assert.equal(s.pauseReason, null);
     assert.equal(s.freeBytes, 500e9);
     assert.equal(s.needBytes, 120e9);
@@ -721,5 +721,73 @@ describe('clone-update over 20 repos, two org runs, one cycle (I3)', () => {
     assert.equal(all.p15, 'advanced', 'a pending repo not migrated still gets its update');
     assert.equal(head(join(root, 'p15')), moved);
     assert.ok(a.errs.some((l) => /^\[history\] migrated p\d+ /.test(l)));
+  });
+});
+
+describe('empty repos (no commit)', () => {
+  const EMPTY_VERSION = '1-000000000000';
+  const version = (name: string): string => basename(readlinkSync(join(root, name)));
+
+  /** A versioned clone of a new origin `name` that has no commit; commitPush gives it its first. */
+  async function emptyRepo(name: string): Promise<Origin> {
+    const work = join(dir, 'work', 'acme', name);
+    const bare = join(dir, 'origins', 'acme', `${name}.git`);
+    mkdirSync(work, { recursive: true });
+    mkdirSync(dirname(bare), { recursive: true });
+    git(work, 'init', '-q', '-b', 'main');
+    git(dir, 'init', '-q', '--bare', '-b', 'main', bare);
+    git(work, 'remote', 'add', 'origin', bare);
+    const o = { org: 'acme', repo: name, bare, work };
+    cloneInto(root, name, o);
+    await convertLayout(root);
+    return o;
+  }
+
+  it('one ready, one pending and one empty: each counted once; the empty one is updated, never cloned or failing', async () => {
+    await pendingClone('shelf-api');
+    const stuck = await pendingClone('loan-worker');
+    const blank = await emptyRepo('catalogue');
+    assert.equal(version('catalogue'), EMPTY_VERSION);
+    const spy = spyRun((_cmd, args) => (args.includes('clone') && args.includes(fetchUrl(stuck)) ? { code: 128, stderr: 'fatal: early EOF' } : null));
+    const r = await cli(['shelf-api', 'loan-worker', 'catalogue'], { run: spy.run });
+    assert.deepEqual(state().totals, { ready: 1, pending: 1, empty: 1 });
+    assert.deepEqual(state().failing.map((f) => f.folder), ['loan-worker']);
+    const of = (verb: string): number => spy.calls.filter((c) => c.args.includes(verb) && c.args.includes(fetchUrl(blank))).length;
+    assert.equal(of('clone'), 0, 'no migration tried');
+    assert.equal(of('fetch'), 1, 'the usual update');
+    assert.equal(r.by.catalogue, 'same');
+    assert.equal(version('catalogue'), EMPTY_VERSION);
+  });
+
+  it('a failing entry an earlier release left for an empty repo is cleared; a failing repo with commits keeps its own', async () => {
+    await emptyRepo('catalogue');
+    await pendingClone('loan-worker');
+    const lastTry = new Date().toISOString();
+    const stuck = { folder: 'loan-worker', failures: 3, lastError: 'boom', lastTry };
+    await writeMigrateState(statePath(), {
+      ...emptyMigrateState('c0'), totals: { ready: 0, pending: 2 },
+      failing: [{ folder: 'catalogue', failures: 3, lastError: 'empty repository', lastTry }, stuck],
+    });
+    await cli(['catalogue', 'loan-worker'], { args: ['--cycle', 'c1'] });
+    assert.deepEqual(state().failing, [stuck]);
+    assert.deepEqual(state().totals, { ready: 0, pending: 1, empty: 1 });
+  });
+
+  it('after its first commit the repo is updated, then migrated by the next run', async () => {
+    const o = await emptyRepo('catalogue');
+    await cli(['catalogue'], { args: ['--cycle', 'c1'] });
+    assert.deepEqual(state().totals, { ready: 0, pending: 0, empty: 1 });
+
+    const oid = commitPush(o, { 'a.txt': 'one\n' });
+    const second = await cli(['catalogue'], { args: ['--cycle', 'c2'] });
+    assert.equal(second.by.catalogue, 'advanced');
+    assert.equal(version('catalogue'), `2-${oid.slice(0, 12)}`);
+    assert.deepEqual(state().totals, { ready: 0, pending: 1, empty: 0 });
+
+    await cli(['catalogue'], { args: ['--cycle', 'c3'] });
+    assert.equal(await historyState(join(root, 'catalogue'), ON), 'ready');
+    assert.equal(state().migratedThisCycle, 1);
+    assert.deepEqual(state().totals, { ready: 1, pending: 0, empty: 0 });
+    assert.deepEqual(state().failing, []);
   });
 });

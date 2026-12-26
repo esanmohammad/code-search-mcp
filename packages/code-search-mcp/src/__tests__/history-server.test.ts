@@ -101,6 +101,28 @@ describe('history on (cluster)', () => {
     assert.match(out, /^code_search_commit_index_errors_total 0$/m);
   });
 
+  /** The state file rewritten with these totals, as a later sync run would. */
+  const synced = (totals: { ready: number; pending: number; empty?: number }): Promise<void> => writeMigrateState(
+    join(root, 'on', 'data', 'history', 'migrate-state.json'), { ...emptyMigrateState('c2'), lastRun: '2026-12-23T12:00:00.000Z', totals });
+
+  it('the History line counts empty repos apart; with none it is as without them', async () => {
+    const line = async (totals: { ready: number; pending: number; empty?: number }): Promise<string> => {
+      await synced(totals);
+      const found = (await s.call('index_status')).split('\n').find((l) => l.startsWith('History:')) ?? '';
+      return found.split(' · ')[1];
+    };
+    assert.equal(await line({ ready: 1200, pending: 30, empty: 1005 }), '1,200 of 1,230 repos ready, 30 pending (1,005 empty repos have no commits and are not counted)');
+    assert.equal(await line({ ready: 1200, pending: 30, empty: 0 }), '1,200 of 1,230 repos ready, 30 pending');
+    assert.equal(await line({ ready: 1200, pending: 30 }), '1,200 of 1,230 repos ready, 30 pending');
+  });
+
+  it('the repos gauge has an empty series', async () => {
+    await synced({ ready: 1200, pending: 30, empty: 5 });
+    assert.match(await s.metrics(), /^code_search_history_repos\{state="empty"\} 5$/m);
+    await synced({ ready: 1200, pending: 30 });
+    assert.match(await s.metrics(), /^code_search_history_repos\{state="empty"\} 0$/m);
+  });
+
   it('a killed commit-index process is started again, and counted', async () => {
     const [pid] = writers(s.p.child.pid!);
     assert.ok(pid, 'one writer, forked by the primary');

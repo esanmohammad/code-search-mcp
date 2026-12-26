@@ -98,7 +98,8 @@ async function historyLine(): Promise<string | null> {
   return oneLine([
     `History: window since ${windowStart(new Date(), historyDays()!).toISOString().slice(0, 10)}`,
     // The totals are counted at the end of a sync run.
-    ...(state?.lastRun ? [`${n(state.totals.ready)} of ${n(state.totals.ready + state.totals.pending)} repos ready, ${n(state.totals.pending)} pending`] : []),
+    ...(state?.lastRun ? [`${n(state.totals.ready)} of ${n(state.totals.ready + state.totals.pending)} repos ready, ${n(state.totals.pending)} pending`
+      + (state.totals.empty ? ` (${n(state.totals.empty)} empty repos have no commits and are not counted)` : '')] : []),
     state ? migrationPart(state) : 'migration: no sync run yet',
     `commit index: ${commits}`,
   ].join(' · '), 1_000);
