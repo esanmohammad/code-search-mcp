@@ -36,7 +36,7 @@ import { writeSystemGraphSqlite, createSystemGraphSqliteWriter, openSystemGraphS
 import type { RepoCoverage, SystemGraphSqliteUpdater } from './graph-store.js';
 import { resolveIndexConcurrency, runReposPooled } from './index-pool.js';
 import {
-  processRepoPipeline, getRepoSha, getRepoShaAsync, getRemoteShaAsync, readRepoIndexMeta, isGraphStale, tracksSymlinks,
+  processRepoPipeline, getRepoSha, getRepoShaAsync, getRemoteShaAsync, isEmptyRepoAsync, isEmptyRemoteAsync, readRepoIndexMeta, isGraphStale, tracksSymlinks,
 } from './repo-pipeline.js';
 import type { RepoJob, RepoResult, RepoIndexMeta, RepoGraphMeta } from './repo-pipeline.js';
 import { GRAPH_BUILD_VERSION, graphMaxFilesFor } from './ast-graph-builder.js';
@@ -179,7 +179,8 @@ export class KnowledgeIndexer {
     // Skipped repos whose inventory records were re-extracted in a new format
     // this cycle (backfill): inventory.sqlite is rebuilt even if no digest moved.
     let inventoryBackfilled = 0;
-    type RepoCheck = { meta: RepoIndexMeta; sha: string; hasArtifacts: boolean; sourceSetOnly: boolean; linkPurge: boolean };
+    // sha: null for a repo with no commits.
+    type RepoCheck = { meta: RepoIndexMeta; sha: string | null; hasArtifacts: boolean; sourceSetOnly: boolean; linkPurge: boolean };
     const checkRepo = async (repo: (typeof repos)[number]): Promise<RepoCheck | null> => {
       // Remote repos: compare the ls-remote HEAD sha — unchanged repos never clone.
       const [currentSha, meta] = await Promise.all([
@@ -187,7 +188,10 @@ export class KnowledgeIndexer {
         readRepoIndexMeta(basePath, repo.name, storage.blobs),
       ]);
       if (currentSha) pins.set(repo.name, currentSha);
-      if (!meta || !currentSha || meta.lastIndexedSha !== currentSha) return null;
+      if (!meta) return null;
+      // No HEAD: unchanged only if indexed empty and still without commits.
+      if (currentSha ? meta.lastIndexedSha !== currentSha : !(meta.emptyRepo &&
+        await (repo.cloneUrl ? isEmptyRemoteAsync(repo.cloneUrl) : isEmptyRepoAsync(repo.path)))) return null;
       // Unchanged = same HEAD AND (local checkouts) the same uncommitted edits
       // as last indexed — saved-but-uncommitted work must still be picked up.
       if (!repo.cloneUrl && !sameWorkingTreeState(meta.workingTree ?? {}, await getWorkingTreeStateAsync(repo.path))) {
@@ -266,7 +270,7 @@ export class KnowledgeIndexer {
           log(`Rebuilding the graph of ${repo.name} — unchanged, graph built by another version or file cap`);
         } else {
           skippedRepos.push(repo.name);
-          log(`Skipping ${repo.name} — unchanged (${check.sha.slice(0, 7)})`);
+          log(`Skipping ${repo.name} — unchanged (${check.sha?.slice(0, 7) ?? 'empty repository'})`);
         }
       } else {
         reposToIndex.push(repo);
@@ -330,7 +334,7 @@ export class KnowledgeIndexer {
     // metadata, so the main thread never accumulates the whole corpus (bounded
     // memory). Concurrency is adaptive; a worker failure falls back to in-thread.
     const repoStats: Array<{ name: string; chunkCount: number; language: string }> = [];
-    const repoChunkResults = new Map<string, { changedFiles: string[]; deletedFiles: string[]; fileIndex: Record<string, FileIndexEntry>; sha: string | null; shardComplete: boolean; shardPath: string | null; workingTree: WorkingTreeState; graphMeta: RepoGraphMeta | null }>();
+    const repoChunkResults = new Map<string, { changedFiles: string[]; deletedFiles: string[]; fileIndex: Record<string, FileIndexEntry>; sha: string | null; emptyRepo?: boolean; shardComplete: boolean; shardPath: string | null; workingTree: WorkingTreeState; graphMeta: RepoGraphMeta | null }>();
     // Graph-only repos whose build succeeded: what their index_meta.json takes.
     const rebuiltGraphs = new Map<string, { sha: string | null; meta: RepoGraphMeta & Pick<RepoIndexMeta, 'workspacePackages'> }>();
     const inventoryResults = new Map<string, InventoryMetaFields>();
@@ -415,7 +419,7 @@ export class KnowledgeIndexer {
         repoStats.push({ name: res.repoName, chunkCount: res.chunkCount, language: res.language });
         if (res.inventory) inventoryResults.set(res.repoName, res.inventory);
         if (res.chunked) {
-          repoChunkResults.set(res.repoName, { changedFiles: res.changedFiles, deletedFiles: res.deletedFiles, fileIndex: res.fileIndex ?? {}, sha: res.sha, shardComplete: res.shardComplete, shardPath: res.shardPath, workingTree: res.workingTree, graphMeta: res.graphMeta });
+          repoChunkResults.set(res.repoName, { changedFiles: res.changedFiles, deletedFiles: res.deletedFiles, fileIndex: res.fileIndex ?? {}, sha: res.sha, emptyRepo: res.emptyRepo, shardComplete: res.shardComplete, shardPath: res.shardPath, workingTree: res.workingTree, graphMeta: res.graphMeta });
           if (res.shardPath) shardPaths.push(res.shardPath);
         } else if (res.graphMeta) {
           rebuiltGraphs.set(res.repoName, { sha: res.sha, meta: { ...res.graphMeta, workspacePackages: res.workspaceMap?.packages } });
@@ -696,14 +700,17 @@ export class KnowledgeIndexer {
       // Writer mode discards the clone before we get here — the sha was
       // captured inside the pipeline (pre-discard); fall back to the local
       // checkout only when the pipeline didn't run for this repo.
-      const sha = result?.sha ?? getRepoSha(repo.path);
+      // A repo with no commits is recorded too, so the next cycle can skip it.
+      const emptyRepo = result?.emptyRepo ? true : undefined;
+      const sha = emptyRepo ? '' : result?.sha ?? getRepoSha(repo.path);
       const totalChunkCount = result ? Object.values(result.fileIndex).reduce((sum: number, f: any) => sum + f.chunkCount, 0) : 0;
-      if (sha) {
+      if (sha !== null) {
         // The repo's unchanged rows keep the vector space they were embedded in
         // until the embed step records the next one.
         const prev = await readRepoIndexMeta(basePath, repo.name, storage.blobs);
         await writeRepoIndexMeta(storage.blobs, repo.name, {
           lastIndexedSha: sha,
+          emptyRepo,
           lastIndexedAt: new Date().toISOString(),
           chunkCount: totalChunkCount,
           embeddingProvider: 'pending',

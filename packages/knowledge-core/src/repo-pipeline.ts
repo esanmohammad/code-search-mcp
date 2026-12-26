@@ -41,6 +41,8 @@ import type { KnowledgeConfig, KnowledgeStorageConfig } from './config.js';
 
 export interface RepoIndexMeta {
   lastIndexedSha: string;
+  /** Indexed while the repo had no commits (`lastIndexedSha` is then empty). */
+  emptyRepo?: true;
   lastIndexedAt: string;
   chunkCount: number;
   embeddingProvider: string;
@@ -136,6 +138,27 @@ export async function getRepoShaAsync(repoPath: string): Promise<string | null> 
   }
 }
 
+/** Whether the checkout has no commits at all: git lists none and warns of
+ *  nothing (a broken ref only warns). False when git fails. */
+export async function isEmptyRepoAsync(repoPath: string): Promise<boolean> {
+  try {
+    const { stdout, stderr } = await execAsync('git rev-list -n 1 --all', { cwd: repoPath, encoding: 'utf-8', timeout: 5000 });
+    return !stdout.trim() && !stderr.trim();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a REMOTE repo has no refs at all; false when git fails. */
+export async function isEmptyRemoteAsync(cloneUrl: string): Promise<boolean> {
+  try {
+    const { stdout } = await execAsync(`git ls-remote ${JSON.stringify(cloneUrl)}`, { encoding: 'utf-8', timeout: 30_000 });
+    return !stdout.trim();
+  } catch {
+    return false;
+  }
+}
+
 /** HEAD sha of a REMOTE repo without cloning (`git ls-remote`) — lets the
  *  writer skip unchanged repos before paying for a clone (the k8s CronJob
  *  writer has no persistent clones; most repos are unchanged most cycles). */
@@ -202,6 +225,8 @@ export interface RepoResult {
   repoName: string;
   language: string;
   sha: string | null;
+  /** The repo has no commits (`sha` is then null). */
+  emptyRepo?: boolean;
   graph: GraphifyOutput | null;
   workspaceMap: WorkspaceMap | null;
   chunked: boolean;
@@ -260,7 +285,8 @@ async function processCheckout(job: RepoJob): Promise<RepoResult> {
   // Chunks written under another id scheme can't be diffed or carried forward:
   // treat that repo like a first index (full re-chunk, no file cache).
   const stored = force ? null : await readRepoIndexMeta(basePath, repoName, blobs);
-  const meta = stored?.chunkIdVersion === CHUNK_ID_VERSION ? stored : null;
+  // A repo indexed empty has nothing to diff against: a first index again.
+  const meta = stored?.chunkIdVersion === CHUNK_ID_VERSION && !stored.emptyRepo ? stored : null;
   // Uncommitted edits count too (local checkouts; a fresh clone has none).
   // At an unchanged HEAD, diff the working tree against the state indexed last
   // time — an edit already indexed isn't re-chunked (and re-embedded) every
@@ -378,10 +404,12 @@ async function processCheckout(job: RepoJob): Promise<RepoResult> {
     }
   }
 
+  const sha = getRepoSha(repoPath);
   return {
     repoName,
     language: job.language,
-    sha: getRepoSha(repoPath),
+    sha,
+    emptyRepo: !sha && await isEmptyRepoAsync(repoPath),
     graph,
     workspaceMap,
     chunked: doChunk,
