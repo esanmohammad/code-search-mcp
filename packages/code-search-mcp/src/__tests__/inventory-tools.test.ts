@@ -355,6 +355,29 @@ describe('inventory tools', () => {
       ['searched 1 of 2 repos with an inventory record (1 missing or failed; get_owners on a repo says why)']);
   });
 
+  it('counts the rows left after the token cut in the header', async () => {
+    const budget = OWNER_LIMITS.answerTok4;
+    const rowsOf = (t: string) => t.split('\n').filter((l) => /^(\| )?(shelf-web|loans-api)( \||:)/.test(l)).length;
+    try {
+      for (const format of ['detailed', 'concise']) {
+        const args = { owner: 'circulation', response_format: format };
+        OWNER_LIMITS.answerTok4 = budget;
+        const whole = await text('find_owned_by', args);
+        assert.equal(rowsOf(whole), 2, whole);
+        // Room for all but the last row.
+        OWNER_LIMITS.answerTok4 = tok4(whole) - 1;
+        const cut = await text('find_owned_by', args);
+        const rows = rowsOf(cut);
+        assert.ok(rows < 2, cut);
+        assert.match(cut.split('\n')[0], new RegExp(`^Found 2 repos for owner "circulation".*\\(showing ${rows}\\)$`));
+        assert.ok(cut.includes(`\ntruncated: yes, ${2 - rows} more repo${rows === 1 ? '' : 's'} not shown (answer cut at `), cut);
+        assert.ok(tok4(cut) <= OWNER_LIMITS.answerTok4 || rows === 0, cut);
+      }
+    } finally {
+      OWNER_LIMITS.answerTok4 = budget;
+    }
+  });
+
   it('keeps only repos with the drift asked for, for a named owner', async () => {
     // loans-api has only a differs entity; shelf-web has same and differs ones.
     const same = await text('find_owned_by', { owner: 'circulation', drift: 'same' });

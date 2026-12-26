@@ -20,14 +20,14 @@ import {
   capped, cell, count, cutLine, EMPTY_REPO, guarded, inventoryCommit, inventoryCoverage, inventoryStore, missingRecords, notBuilt, num,
   readRecord, repoArg, repoFilter, reposArg, row,
 } from './dependencies.js';
-import { formatArg, header, inlineCode, oneLine, reposLine } from './output.js';
+import { ANSWER_MAX_TOK4, formatArg, header, inlineCode, oneLine, reposLine } from './output.js';
 import { headFromFiles, trackedAt, type Tracked } from './tracked-files.js';
 import { toolError, validateArgs, type InputSchema, type ToolResult } from './validate.js';
 
 /** Mutable only so tests can stand in for the history store. */
 export const OWNER_HOOKS = { historyState, authorsForPath };
 /** Mutable only so tests can reach it with small inputs. */
-export const OWNER_LIMITS = { breakdownMs: 1_000 };
+export const OWNER_LIMITS = { breakdownMs: 1_000, answerTok4: ANSWER_MAX_TOK4 };
 
 const MAX_BOTS = 5;
 const MAX_ROWS = 20;
@@ -398,35 +398,39 @@ async function findOwnedBy(ctx: ServerContext, args: Record<string, unknown>): P
   const maxResults = (args.maxResults as number | undefined) ?? 50;
   const shown = names.slice(0, maxResults);
   const reposWith = (from: string) => [...byRepo.values()].filter((l) => l.some((r) => r.source === from)).length;
-  const showing = names.length ? ` (showing ${num(shown.length)})` : '';
-  const summary = every
-    ? `Found ${count(names.length, 'repo')} with drift ${drift}${showing}`
-    : `Found ${count(names.length, 'repo')} for owner "${oneLine(owner)}"`
-      + (names.length ? ` (last name part, case-insensitive): CODEOWNERS in ${count(reposWith('codeowners'), 'repo')}, catalog-info in ${count(reposWith('catalog'), 'repo')}` : '')
-      + showing;
   const cuts: string[] = [];
   if (refs.truncated || ofStatus?.truncated) cuts.push('more than 20,000 places match (narrow with source, drift or repos)');
-  if (names.length > shown.length) cuts.push(`${count(names.length - shown.length, 'more repo')} not shown (maxResults ${maxResults}; raise it, up to 500, or narrow with source, drift or repos)`);
-  const head = header({
-    summary,
-    truncated: cutLine(cuts),
-    repos: every ? '' : reposLine([...byRepo].map(([repo, list]) => [repo, list.length] as [string, number])),
-    coverage: names.length ? [] : await inventoryCoverage(ctx, states, 'ownersState', filter.folders),
-    missing: [...filter.missing, ...missingRecords(states, 'ownersState', filter.folders)],
-  });
+  const repos = every ? '' : reposLine([...byRepo].map(([repo, list]) => [repo, list.length] as [string, number]));
+  const coverage = names.length ? [] : await inventoryCoverage(ctx, states, 'ownersState', filter.folders);
+  const missing = [...filter.missing, ...missingRecords(states, 'ownersState', filter.folders)];
+  /** The header of an answer that holds `rows` repos: fewer than `shown` when the token budget cuts. */
+  const headOf = (rows: number): string => {
+    const showing = names.length ? ` (showing ${num(rows)})` : '';
+    const summary = every
+      ? `Found ${count(names.length, 'repo')} with drift ${drift}${showing}`
+      : `Found ${count(names.length, 'repo')} for owner "${oneLine(owner)}"`
+        + (names.length ? ` (last name part, case-insensitive): CODEOWNERS in ${count(reposWith('codeowners'), 'repo')}, catalog-info in ${count(reposWith('catalog'), 'repo')}` : '')
+        + showing;
+    const why = rows < shown.length
+      ? `answer cut at ${num(OWNER_LIMITS.answerTok4)} tokens; narrow with source, drift or repos`
+      : `maxResults ${maxResults}; raise it, up to 500, or narrow with source, drift or repos`;
+    const more = names.length > rows ? [`${count(names.length - rows, 'more repo')} not shown (${why})`] : [];
+    return header({ summary, truncated: cutLine([...cuts, ...more]), repos, coverage, missing });
+  };
   if (!names.length) {
     const near = every ? [] : store.similarOwners(parseOwnerQuery(owner).name, 5);
-    return capped(head, near.length ? [`Known owner names that start alike: ${near.map((x) => oneLine(x, 100)).join(', ')}`] : []);
+    return capped(headOf(0), near.length ? [`Known owner names that start alike: ${near.map((x) => oneLine(x, 100)).join(', ')}`] : []);
   }
 
   const drifts = new Map<string, ReturnType<typeof store.driftRows>['rows']>();
   for (const d of store.driftRows({ repos: shown }).rows) drifts.set(d.repo, [...(drifts.get(d.repo) ?? []), d]);
   const tracked = new Map(states.map((s) => [s.repo, s.trackedFiles]));
   const concise = args.response_format === 'concise';
-  const body = concise ? [] : [
+  const intro = concise ? [] : [
     'Not validated: the server cannot see team membership or whether a team exists. The two sources often use different names.', '',
     row('Repo', 'CODEOWNERS rules naming it (files owned)', 'Catalog entities naming it', 'Drift'), '|---|---|---|---|',
   ];
+  const lines: string[] = [];
   for (const repo of shown) {
     const mine = byRepo.get(repo) ?? [];
     const rows = drifts.get(repo) ?? [];
@@ -436,12 +440,12 @@ async function findOwnedBy(ctx: ServerContext, args: Record<string, unknown>): P
     const entities = mine.filter((r) => r.source === 'catalog').map((r) => `${r.entityKind} ${r.entityName}`);
     const statuses = [...new Set(rows.map((d) => d.status))];
     if (concise) {
-      const lines = every
+      const ruleLines = every
         ? compared.flatMap((d) => (d.codeownersLine ? [String(d.codeownersLine)] : []))
         : rules.map((r) => `${r.ruleLine}${r.files === null ? '' : ` (${count(r.files, 'file')})`}`);
       const items = every ? compared.map((d) => `${d.entityKind} ${d.entityName}`) : entities;
-      body.push(oneLine(`${repo}: ${[
-        ...(lines.length ? [`codeowners line ${three([...new Set(lines)])}`] : []),
+      lines.push(oneLine(`${repo}: ${[
+        ...(ruleLines.length ? [`codeowners line ${three([...new Set(ruleLines)])}`] : []),
         ...(items.length ? [`catalog ${three(items)}`] : []),
         ...(statuses.length ? [`drift ${three(statuses)}`] : []),
       ].join('; ')}`, 400));
@@ -461,9 +465,12 @@ async function findOwnedBy(ctx: ServerContext, args: Record<string, unknown>): P
       : mine.filter((r) => r.source === 'catalog').map((r) => `${r.entityKind} ${r.entityName} (${r.raw})`);
     const driftCell = rows.map((d) => (d.status === 'differs' ? `differs: CODEOWNERS ${d.codeownersOwners.join(' ')}`
       : d.status === 'catalog-only' ? `catalog-only: ${d.catalogFile} owner ${d.catalogOwner?.replace(/^.*[:/]/, '')}` : d.status));
-    body.push(row(cell(repo), cell(ruleCell, 400), cell(three(entityCell), 300), cell(three(driftCell), 300)));
+    lines.push(row(cell(repo), cell(ruleCell, 400), cell(three(entityCell), 300), cell(three(driftCell), 300)));
   }
-  return capped(head, body);
+  let rows = lines.length;
+  const bodyOf = (n: number): string[] => [...intro, ...lines.slice(0, n)];
+  while (rows > 0 && `${headOf(rows)}\n\n${bodyOf(rows).join('\n')}`.length > OWNER_LIMITS.answerTok4 * 4) rows--;
+  return capped(headOf(rows), bodyOf(rows), OWNER_LIMITS.answerTok4);
 }
 
 const HANDLERS: Record<string, (ctx: ServerContext, args: Record<string, unknown>) => Promise<ToolResult>> = {
