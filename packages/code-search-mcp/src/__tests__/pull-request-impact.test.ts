@@ -63,7 +63,14 @@ function commit(name: string, from: string | null, branch: string, files: Record
 
 const fn = (name: string, params = 'v: number', body = 'return v;'): string => `export function ${name}(${params}): number {\n  ${body}\n}\n`;
 
+/** Loan limit rules in a deep folder, asked from short paths: a detailed answer that is mostly edges. */
+const LIMITS_FILE = 'services/lending/policy/loan-limits.ts';
+const RULES = ['maxLoans', 'maxRenewals', 'maxHolds', 'graceDays', 'dailyFine', 'fineCap', 'loanDays'];
+const DESKS = Array.from({ length: 30 }, (_, i) => `desk${String(i).padStart(2, '0')}`);
+const KIOSKS = ['kioskLend', 'kioskRenew', 'kioskHold'];
+
 const BASE = {
+  [LIMITS_FILE]: RULES.map((r) => fn(r)).join(''),
   'src/money.ts': `${fn('roundUp', 'v: number', 'return Math.ceil(v);')}\n${fn('round', 'v: number', 'return Math.round(v);')}`,
   'src/total.ts': fn('sum', 'items: number[]', 'return items.length;'),
   'src/hub.ts': fn('hub'),
@@ -102,6 +109,9 @@ const FANS = Array.from({ length: 1_100 }, (_, i) => `fan${String(i).padStart(4,
 const CALLERS = Array.from({ length: 150 }, (_, i) => `caller${String(i).padStart(3, '0')}${'x'.repeat(100)}`);
 
 const LEDGER = graphOf({
+  [LIMITS_FILE]: RULES,
+  'src/desk.ts': DESKS,
+  'src/kiosk.ts': KIOSKS,
   'src/money.ts': ['roundUp', 'round'],
   'src/total.ts': ['sum'],
   'src/report.ts': ['build'],
@@ -124,6 +134,8 @@ const LEDGER = graphOf({
   // Stored after the 1,100 edges into fan(): last in the store's order.
   ...FANS.map((f) => link(`src/fanners.ts::${f}`, 'src/fan.ts::fan', 'calls')),
   link('src/late.ts::late', 'src/fan.ts::zap', 'calls'),
+  ...DESKS.map((d, i) => link(`src/desk.ts::${d}`, `${LIMITS_FILE}::${RULES[i % RULES.length]}`, 'calls')),
+  ...KIOSKS.map((k, i) => link(`src/kiosk.ts::${k}`, `src/desk.ts::${DESKS[i]}`, 'calls')),
 ]);
 const BILLING = graphOf({ 'src/feeds.ts': ['onClosed'], 'src/pages/Close.tsx': ['ClosePage'] }, [
   link('src/pages/Close.tsx::ClosePage', 'src/feeds.ts::onClosed', 'calls'),
@@ -195,6 +207,7 @@ before(async () => {
   commit('fanHead', 'base', 'fan', { 'src/fan.ts': fn('fan', 'v: number', 'return v + 1;') });
   commit('longHead', 'base', 'long', { 'src/money.ts': BASE['src/money.ts'].replace('round(v: number)', `round(${LONG})`) });
   commit('renameHead', 'base', 'rename', { 'src/money.ts': null, 'src/cash.ts': BASE['src/money.ts'] });
+  commit('limitsHead', 'base', 'limits', { [LIMITS_FILE]: RULES.map((r) => fn(r, 'v: number, tier: string')).join('') });
   commit('mainNext', 'base', 'main', { 'main.txt': 'next\n' });
   git(clone, 'checkout', '-q', '-B', 'merged', at.mainNext);
   git(clone, 'merge', '-q', '--no-ff', '-m', 'merge', at.head);
@@ -271,6 +284,7 @@ beforeEach(() => {
         pull(19, 'base', 'longHead', { headRepository: 'reader42/ledger-api', author: 'reader42', authorAssociation: 'NONE' }),
         pull(20, 'base', 'head', { headRepository: 'acme/Ledger-API-old', isCrossRepository: false }),
         pull(21, 'base', 'fanHead'),
+        pull(22, 'base', 'limitsHead'),
       ],
     }],
     ['acme/bare', { commits: [], refs: {}, git: clone, pulls: [pull(1, 'base', 'head')] }],
@@ -346,13 +360,22 @@ describe('the answer', () => {
       'module ledger-api::src/total.ts',
       'added src/mode.ts::mode',
       'endpoint ledger-api::src/total.ts::topic:ledger.closed',
-      '1 ledger-api::src/report.ts::build -> round (calls)',
-      '1 ledger-api::src/main.ts::run -> roundUp (calls)',
+      '1 src/report.ts::build -> round (calls)',
+      '1 src/main.ts::run -> roundUp (calls)',
       '1 billing-ui::src/feeds.ts::onClosed <-> topic:ledger.closed (event-schema)',
       '2 billing-ui::src/pages/Close.tsx::ClosePage -> onClosed (calls)',
-      '2 ledger-api::src/main.ts::main -> run (calls)',
-      '2 ledger-api::src/http.ts::serve -> build (calls)',
+      '2 src/main.ts::main -> run (calls)',
+      '2 src/http.ts::serve -> build (calls)',
     ].join('\n'));
+  });
+
+  it('concise names sources of the pull request\'s repo without it, and stays under 40% of a mostly-edges answer', async () => {
+    const detailed = await ok({ number: 22 });
+    const concise = await ok({ number: 22, response_format: 'concise' });
+    assert.match(concise, /dependent edges[^\n]*\(showing 7 symbols, 33 edges\)/);
+    assert.match(concise, /^1 src\/desk\.ts::desk00 -> maxLoans \(calls\)$/m);
+    assert.match(concise, /^2 src\/kiosk\.ts::kioskLend -> desk00 \(calls\)$/m);
+    assert.ok(tok4(concise) <= 0.4 * tok4(detailed), `${tok4(concise)} of ${tok4(detailed)}`);
   });
 
   it('branch mode: the refs name the answer, with no pull request line', async () => {

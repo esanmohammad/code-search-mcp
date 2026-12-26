@@ -539,7 +539,9 @@ function dependentSection(page: Page): string[] {
     for (const e of ordered(graph, h.edges).slice(0, limit)) {
       if (concise) {
         const arrow = SYMMETRIC_EDGE_TYPES.has(e.type ?? '') ? '<->' : '->';
-        lines.push(oneLine(`${h.hop} ${e.source} ${arrow} ${shortName(e.target)} (${e.type ?? 'edge'})`, 600));
+        // A source in the pull request's own repo goes without the repo prefix.
+        const source = e.source.startsWith(`${page.folder}::`) ? e.source.slice(page.folder.length + 2) : e.source;
+        lines.push(oneLine(`${h.hop} ${source} ${arrow} ${shortName(e.target)} (${e.type ?? 'edge'})`, 600));
         continue;
       }
       const tag = graph.removed.has(e.target) ? ' [removed]' : graph.signature.has(e.target) ? ' [signature]' : '';
