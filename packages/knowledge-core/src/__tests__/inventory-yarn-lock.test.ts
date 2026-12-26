@@ -79,8 +79,8 @@ describe('yarn.lock v1', () => {
       `@acme/multi 1.1.2 direct prod registry "~1.1.0" in apps/ui/package.json ${L}`,
       `@acme/quoted 3.0.0 transitive prod private-registry in package.json ${L} host npm.acme.example`,
       `@acme/ui 1.0.0 direct prod workspace "1.0.0" in apps/admin/package.json ${L}`,
+      // deep-v1 installs the same deep 1.0.1 under an alias: one entry, under its own name.
       `deep 1.0.1 transitive prod registry in package.json ${L}`,
-      `deep 1.0.1 transitive unknown registry in package.json ${L} as deep-v1`,
       `filedep 0.0.1 direct prod path "file:./vendor-src" in package.json ${L}`,
       `gitdep 0.1.0 direct prod git "git+https://git.example/acme/gitdep.git" in package.json ${L}`,
       `hub 1.0.0 direct prod git "acme/hub#v1" in package.json ${L}`,
@@ -103,6 +103,17 @@ describe('yarn.lock v1', () => {
     });
     const scopes = record.entries.filter((e) => e.version !== null && e.source === 'registry').map((e) => `${e.name} ${e.scope}`);
     assert.deepEqual(scopes.sort(), ['inner-dep dev', 'kit-dep dev', 'lib-dep prod']);
+  });
+
+  it('keeps a declaration by alias next to an install under the own name, as one package', () => {
+    const record = extract({
+      'package.json': { dependencies: { deep: '^1.0.0', 'deep-v1': 'npm:deep@^1.0.0' } },
+      'yarn.lock': 'deep@^1.0.0:\n  version "1.0.1"\n\n"deep-v1@npm:deep@^1.0.0":\n  version "1.0.1"\n',
+    });
+    assert.deepEqual(lines(record.entries), [
+      `deep 1.0.1 direct prod registry "^1.0.0" in package.json ${L}`,
+      `deep 1.0.1 direct prod registry "npm:deep@^1.0.0" in package.json ${L} as deep-v1`,
+    ]);
   });
 
   it('treats a lockfile without packages as none', () => {
