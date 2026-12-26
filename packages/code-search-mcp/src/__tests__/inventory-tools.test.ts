@@ -355,6 +355,37 @@ describe('inventory tools', () => {
       ['searched 1 of 2 repos with an inventory record (1 missing or failed; get_owners on a repo says why)']);
   });
 
+  it('finds a package installed under an alias too by its real name and by the alias', async () => {
+    const dir = join(root, 'alias-ws');
+    const project = 'inventory-alias';
+    const installed = { version: '4.2.3', resolved: tarball('isbn-kit', '4.2.3') };
+    makeRepo(dir, 'kiosk-web', {
+      'package.json': json({ name: 'kiosk-web', dependencies: { 'isbn-kit': '^4.0.0' } }),
+      'package-lock.json': json({
+        lockfileVersion: 3,
+        packages: { '': {}, 'node_modules/isbn-kit': installed, 'node_modules/isbn-kit-cjs': { name: 'isbn-kit', ...installed } },
+      }),
+    });
+    const at = { ...ctx(), projectName: project, directoryPath: dir };
+    const ask = async (tool: string, args: Record<string, unknown>): Promise<string> =>
+      (await handleDependencyTool(tool, args, at))!.content[0].text;
+    process.env.CODE_SEARCH_SOURCES_DIR = dir;
+    resetServerConfig();
+    try {
+      await buildKBFromPath(project, dir, { config: resolvedKnowledgeConfig() });
+      assert.match(await ask('find_package_usage', { package: 'isbn-kit' }), /^Found 1 place in 1 repo /);
+      for (const name of ['isbn-kit', 'isbn-kit-cjs']) {
+        const found = await ask('get_repo_dependencies', { repo: 'kiosk-web', package: name });
+        assert.equal(found.split('\n').filter((l) => l.includes('4.2.3')).length, 1, found);
+        assert.match(found, /isbn-kit-cjs → isbn-kit/);
+      }
+    } finally {
+      await invalidateRetriever(project);
+      process.env.CODE_SEARCH_SOURCES_DIR = ws;
+      resetServerConfig();
+    }
+  });
+
   it('counts the rows left after the token cut in the header', async () => {
     const budget = OWNER_LIMITS.answerTok4;
     const rowsOf = (t: string) => t.split('\n').filter((l) => /^(\| )?(shelf-web|loans-api)( \||:)/.test(l)).length;

@@ -112,3 +112,44 @@ describe('package-lock v1', () => {
     ]);
   });
 });
+
+describe('npm aliases of an installed name@version', () => {
+  // `shelf-ui` asks for isbn-kit under its own name, `loan-ui` under an alias.
+  const manifest = { dependencies: { 'isbn-kit': '^4.0.0', 'loan-ui': '1.0.0' } };
+  const want = [
+    'isbn-kit 4.2.3 direct prod registry "^4.0.0" in package.json lock package-lock.json as isbn-kit-cjs x2',
+    'loan-ui 1.0.0 direct prod registry "1.0.0" in package.json lock package-lock.json',
+  ];
+
+  it('v3: one entry per name@version, which keeps the alias', () => {
+    const record = extract({
+      'package.json': manifest,
+      'package-lock.json': {
+        lockfileVersion: 3,
+        packages: {
+          '': {},
+          'node_modules/isbn-kit': { version: '4.2.3', resolved: reg('isbn-kit', '4.2.3') },
+          'node_modules/isbn-kit-cjs': { name: 'isbn-kit', version: '4.2.3', resolved: reg('isbn-kit', '4.2.3') },
+          'node_modules/loan-ui': { version: '1.0.0', resolved: reg('loan-ui', '1.0.0') },
+        },
+      },
+    });
+    assert.deepEqual(lines(record.entries), want);
+    assert.equal(record.manifests.find((m) => m.path === 'package-lock.json')?.packages, 2);
+  });
+
+  it('v1: one entry per name@version, which keeps the alias', () => {
+    const record = extract({
+      'package.json': manifest,
+      'package-lock.json': {
+        lockfileVersion: 1,
+        dependencies: {
+          'isbn-kit': { version: '4.2.3', resolved: reg('isbn-kit', '4.2.3') },
+          'isbn-kit-cjs': { version: 'npm:isbn-kit@4.2.3', resolved: reg('isbn-kit', '4.2.3') },
+          'loan-ui': { version: '1.0.0', resolved: reg('loan-ui', '1.0.0') },
+        },
+      },
+    });
+    assert.deepEqual(lines(record.entries), want);
+  });
+});

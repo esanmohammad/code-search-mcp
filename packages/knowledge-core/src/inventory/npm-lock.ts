@@ -20,7 +20,7 @@ export type Resolved = { pkg: number } | { link: string } | null;
 
 export interface JsLock {
   lockfileVersion: string;
-  /** One per name@version, and one more for each alias it is installed under. */
+  /** One per name@version (yarn v1: and one more for each alias it is installed under). */
   packages: LockPackage[];
   /** Folders, relative to the lockfile's ('' = its own), that the lockfile lists as members. */
   importers: string[];
@@ -37,14 +37,14 @@ export const entriesOf = (v: unknown): [string, any][] => (isObject(v) ? Object.
 /** A dependency reached in several ways takes the strongest of its scopes. */
 const RANK: Record<Scope, number> = { prod: 0, optional: 1, peer: 2, dev: 3, unknown: 4 };
 
-export function packageSet() {
+export function packageSet(perAlias = false) {
   const packages: LockPackage[] = [];
   const byId = new Map<string, number>();
   return {
     packages,
-    /** The index of name@version (under its alias); `instances` counts how often it was added. */
+    /** The index of name@version, which keeps an alias; `instances` counts how often it was added. */
     add(p: LockPackage): number {
-      const id = `${p.name}\0${p.version}\0${p.alias ?? ''}`;
+      const id = `${p.name}\0${p.version}\0${perAlias ? p.alias ?? '' : ''}`;
       const i = byId.get(id);
       if (i === undefined) {
         byId.set(id, packages.length);
@@ -52,6 +52,7 @@ export function packageSet() {
       }
       const seen = packages[i];
       seen.instances = (seen.instances ?? 1) + 1;
+      if (p.alias) seen.alias ??= p.alias;
       if (p.scope && (!seen.scope || RANK[p.scope] < RANK[seen.scope])) seen.scope = p.scope;
       return i;
     },

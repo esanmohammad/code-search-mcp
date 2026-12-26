@@ -54,7 +54,7 @@ export function parseYarnV1(text: string): JsLock {
     }
   }
 
-  const set = packageSet();
+  const set = packageSet(true);
   const byKey = new Map<string, number>();
   const indexes = blocks.map((b) => {
     const names = b.keys.map(realName);
