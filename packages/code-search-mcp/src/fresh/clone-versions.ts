@@ -917,6 +917,7 @@ export async function cloneUpdateMain(argv: string[], io: CloneUpdateIo = {}): P
       });
       if (r.empty) {
         // Its version names a commit but the origin has none: not a migration, and not a failure.
+        state.failing = state.failing.filter((f) => f.folder !== folder);
         err(`[history] ${folder} is empty; left as it is`);
         return r.outcome;
       }

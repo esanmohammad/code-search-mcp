@@ -482,6 +482,11 @@ describe('per-cycle caps (U7)', () => {
       return { outcome: 'same', from: '', to: '', version: realpathSync(join(root, spec.folder)), copyMs: 0, fetchMs: 0, empty: true };
     };
     const extra = { updateClone: fakeUpdate, migrateClone: migrate };
+    // An entry an earlier release left for e1, its back-off over: the run clears it.
+    const lastTry = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await writeMigrateState(statePath(), {
+      ...emptyMigrateState('e-0'), failing: [{ folder: 'e1', failures: 3, lastError: 'empty repository', lastTry }],
+    });
     const first = await cli([...empty, ...pending], { args: ['--cycle', 'e-1'], extra });
     assert.equal(Object.keys(first.by).length, 8);
     const s = state();
