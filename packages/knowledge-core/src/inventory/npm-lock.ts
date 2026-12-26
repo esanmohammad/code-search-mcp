@@ -42,7 +42,7 @@ export function packageSet(perAlias = false) {
   const byId = new Map<string, number>();
   return {
     packages,
-    /** The index of name@version, which keeps an alias; `instances` counts how often it was added. */
+    /** The index of name@version; `instances` counts how often it was added. */
     add(p: LockPackage): number {
       const id = `${p.name}\0${p.version}\0${perAlias ? p.alias ?? '' : ''}`;
       const i = byId.get(id);
@@ -52,7 +52,8 @@ export function packageSet(perAlias = false) {
       }
       const seen = packages[i];
       seen.instances = (seen.instances ?? 1) + 1;
-      if (p.alias) seen.alias ??= p.alias;
+      // Installed under its own name anywhere, it is that package: no alias.
+      if (!p.alias) delete seen.alias;
       if (p.scope && (!seen.scope || RANK[p.scope] < RANK[seen.scope])) seen.scope = p.scope;
       return i;
     },

@@ -197,12 +197,11 @@ function jsEntries({ path, dir, lock }: Lockfile, covered: PackageManifest[], by
     if (resolved && 'pkg' in resolved) {
       const p = lock.packages[resolved.pkg];
       directs.add(resolved.pkg);
-      const alias = stated.alias ?? p.alias;
       entries.push({
         ...fromPackage(p),
         ...own,
         scope: scopeOf(p, resolved.pkg),
-        ...(alias ? { alias } : {}),
+        ...(stated.alias ? { alias: stated.alias } : {}),
       });
     } else if (resolved || member) {
       // A local folder: a workspace member, or a path dependency.

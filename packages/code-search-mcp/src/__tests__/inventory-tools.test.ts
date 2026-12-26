@@ -355,7 +355,18 @@ describe('inventory tools', () => {
       ['searched 1 of 2 repos with an inventory record (1 missing or failed; get_owners on a repo says why)']);
   });
 
-  it('finds a package installed under an alias too by its real name and by the alias', async () => {
+  it('keeps only repos with the drift asked for, for a named owner', async () => {
+    // loans-api has only a differs entity; shelf-web has same and differs ones.
+    const same = await text('find_owned_by', { owner: 'circulation', drift: 'same' });
+    assert.match(same, /^Found 1 repo for owner "circulation"/);
+    assert.match(same, /\n\| shelf-web \|/);
+    assert.doesNotMatch(same, /loans-api/);
+    const differs = await text('find_owned_by', { owner: 'circulation', drift: 'differs' });
+    assert.match(differs, /^Found 2 repos for owner "circulation"/);
+    assert.equal((await text('find_owned_by', { owner: 'circulation', drift: 'catalog-only' })).split('\n')[0], 'Found 0 repos for owner "circulation"');
+  });
+
+  it('finds a package installed under an alias too by its real name, not the alias', async () => {
     const dir = join(root, 'alias-ws');
     const project = 'inventory-alias';
     const installed = { version: '4.2.3', resolved: tarball('isbn-kit', '4.2.3') };
@@ -374,11 +385,9 @@ describe('inventory tools', () => {
     try {
       await buildKBFromPath(project, dir, { config: resolvedKnowledgeConfig() });
       assert.match(await ask('find_package_usage', { package: 'isbn-kit' }), /^Found 1 place in 1 repo /);
-      for (const name of ['isbn-kit', 'isbn-kit-cjs']) {
-        const found = await ask('get_repo_dependencies', { repo: 'kiosk-web', package: name });
-        assert.equal(found.split('\n').filter((l) => l.includes('4.2.3')).length, 1, found);
-        assert.match(found, /isbn-kit-cjs → isbn-kit/);
-      }
+      const found = await ask('get_repo_dependencies', { repo: 'kiosk-web', package: 'isbn-kit' });
+      assert.equal(found.split('\n').filter((l) => l.includes('4.2.3')).length, 1, found);
+      assert.doesNotMatch(found, /isbn-kit-cjs/);
     } finally {
       await invalidateRetriever(project);
       process.env.CODE_SEARCH_SOURCES_DIR = ws;
@@ -407,17 +416,6 @@ describe('inventory tools', () => {
     } finally {
       OWNER_LIMITS.answerTok4 = budget;
     }
-  });
-
-  it('keeps only repos with the drift asked for, for a named owner', async () => {
-    // loans-api has only a differs entity; shelf-web has same and differs ones.
-    const same = await text('find_owned_by', { owner: 'circulation', drift: 'same' });
-    assert.match(same, /^Found 1 repo for owner "circulation"/);
-    assert.match(same, /\n\| shelf-web \|/);
-    assert.doesNotMatch(same, /loans-api/);
-    const differs = await text('find_owned_by', { owner: 'circulation', drift: 'differs' });
-    assert.match(differs, /^Found 2 repos for owner "circulation"/);
-    assert.equal((await text('find_owned_by', { owner: 'circulation', drift: 'catalog-only' })).split('\n')[0], 'Found 0 repos for owner "circulation"');
   });
 
   it('names both commits when the clone moved past the indexed one', async () => {

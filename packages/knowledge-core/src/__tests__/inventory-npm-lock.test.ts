@@ -117,11 +117,11 @@ describe('npm aliases of an installed name@version', () => {
   // `shelf-ui` asks for isbn-kit under its own name, `loan-ui` under an alias.
   const manifest = { dependencies: { 'isbn-kit': '^4.0.0', 'loan-ui': '1.0.0' } };
   const want = [
-    'isbn-kit 4.2.3 direct prod registry "^4.0.0" in package.json lock package-lock.json as isbn-kit-cjs x2',
+    'isbn-kit 4.2.3 direct prod registry "^4.0.0" in package.json lock package-lock.json x2',
     'loan-ui 1.0.0 direct prod registry "1.0.0" in package.json lock package-lock.json',
   ];
 
-  it('v3: one entry per name@version, which keeps the alias', () => {
+  it('v3: one entry per name@version, under its own name', () => {
     const record = extract({
       'package.json': manifest,
       'package-lock.json': {
@@ -138,7 +138,7 @@ describe('npm aliases of an installed name@version', () => {
     assert.equal(record.manifests.find((m) => m.path === 'package-lock.json')?.packages, 2);
   });
 
-  it('v1: one entry per name@version, which keeps the alias', () => {
+  it('v1: one entry per name@version, under its own name', () => {
     const record = extract({
       'package.json': manifest,
       'package-lock.json': {
@@ -151,5 +151,38 @@ describe('npm aliases of an installed name@version', () => {
       },
     });
     assert.deepEqual(lines(record.entries), want);
+  });
+
+  const installed = { version: '4.2.3', resolved: reg('isbn-kit', '4.2.3') };
+  const underAlias = { name: 'isbn-kit', ...installed };
+  /** The entry lines of a v3 lockfile for a repo declaring `dependencies`. */
+  const v3 = (dependencies: Record<string, string>, packages: Record<string, unknown>) => lines(extract({
+    'package.json': { dependencies },
+    'package-lock.json': { lockfileVersion: 3, packages: { '': {}, ...packages } },
+  }).entries);
+
+  it('an undeclared name@version installed under its own name has no alias, whichever comes first', () => {
+    const own = { 'node_modules/loan-ui/node_modules/isbn-kit': installed };
+    const alias = { 'node_modules/isbn-kit-cjs': underAlias };
+    for (const packages of [{ ...own, ...alias }, { ...alias, ...own }]) {
+      assert.deepEqual(v3({}, packages), [
+        'isbn-kit 4.2.3 transitive prod registry in package.json lock package-lock.json x2',
+      ]);
+    }
+  });
+
+  it('installed under an alias only, it keeps the alias', () => {
+    assert.deepEqual(v3({}, { 'node_modules/isbn-kit-cjs': underAlias }), [
+      'isbn-kit 4.2.3 transitive prod registry in package.json lock package-lock.json as isbn-kit-cjs',
+    ]);
+  });
+
+  it('a declaration by alias keeps it next to an install under the own name', () => {
+    assert.deepEqual(v3({ 'isbn-kit-cjs': 'npm:isbn-kit@^4.0.0' }, {
+      'node_modules/isbn-kit-cjs': underAlias,
+      'node_modules/loan-ui/node_modules/isbn-kit': installed,
+    }), [
+      'isbn-kit 4.2.3 direct prod registry "npm:isbn-kit@^4.0.0" in package.json lock package-lock.json as isbn-kit-cjs x2',
+    ]);
   });
 });
