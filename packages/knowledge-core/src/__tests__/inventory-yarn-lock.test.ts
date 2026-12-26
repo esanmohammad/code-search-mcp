@@ -116,6 +116,14 @@ describe('yarn.lock v1', () => {
     ]);
   });
 
+  it('folds an alias install of a name@version also installed under its own name', () => {
+    const record = extract({
+      'package.json': { dependencies: { deep: '^1.0.0' } },
+      'yarn.lock': 'deep@^1.0.0:\n  version "1.0.1"\n\n"deep-v1@npm:deep@^1.0.0":\n  version "1.0.1"\n',
+    });
+    assert.deepEqual(lines(record.entries), [`deep 1.0.1 direct prod registry "^1.0.0" in package.json ${L}`]);
+  });
+
   it('treats a lockfile without packages as none', () => {
     const record = extract({
       'package.json': { dependencies: { alpha: '^1.0.0' } },
