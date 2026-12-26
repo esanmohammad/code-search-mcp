@@ -19,6 +19,16 @@ export const tempDir = (): string => {
   return dir;
 };
 
+/** A repository with no commits: `git init`, or with `clone` a clone of one. */
+export function emptyRepo(clone = false): string {
+  const dir = tempDir();
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  if (!clone) return dir;
+  const to = tempDir();
+  execFileSync('git', ['clone', '-q', dir, to], { stdio: 'pipe' });
+  return to;
+}
+
 /** A committed repo holding `files` (objects are written as JSON), then `links` (path -> target). */
 export function repo(files: Record<string, string | object>, links: Record<string, string> = {}) {
   const dir = tempDir();

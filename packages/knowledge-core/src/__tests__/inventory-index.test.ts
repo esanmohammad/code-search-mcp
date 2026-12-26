@@ -82,7 +82,7 @@ describe('inventory in the index cycle', () => {
       assert.deepEqual(await versions(f, 'example.org/acme/rpc'), ['loans v1.60.0']);
       for (const r of ['shelf', 'loans', 'fines']) {
         const meta = (await f.storage().blobs.getJson<Record<string, unknown>>(`${r}/index_meta.json`))!;
-        assert.deepEqual([meta.depsVersion, meta.ownersVersion, typeof meta.inventoryDigest], [1, 1, 'string'], r);
+        assert.deepEqual([meta.depsVersion, meta.ownersVersion, typeof meta.inventoryDigest], [2, 2, 'string'], r);
       }
       const store = (await getInventoryStore(f.project, f.config))!;
       assert.deepEqual(store.ownedBy({ name: 'shelf-team' }).rows.map((r) => r.source), ['codeowners', 'catalog']);
@@ -139,7 +139,7 @@ describe('inventory in the index cycle', () => {
       const blobs = f.storage().blobs;
       await blobs.delete('loans/deps.json');
       const meta = (await blobs.getJson<Record<string, unknown>>('loans/index_meta.json'))!;
-      delete meta.depsVersion;
+      meta.depsVersion = 1; // as a 3.0.x cycle left it
       await blobs.putJson('loans/index_meta.json', meta);
       const chunks = mtime(join(base, repoChunksKey('loans')));
       const graph = mtime(join(base, 'loans', 'graph.json'));
@@ -150,7 +150,7 @@ describe('inventory in the index cycle', () => {
       assert.equal(builds(logs), 1, 'inventory rebuilt');
       assert.ok(mtime(join(base, INVENTORY_FILE)) > live);
       assert.equal((await blobs.getJson<DepsRecord>('loans/deps.json'))?.state, 'ok');
-      assert.equal((await blobs.getJson<Record<string, unknown>>('loans/index_meta.json'))?.depsVersion, 1);
+      assert.equal((await blobs.getJson<Record<string, unknown>>('loans/index_meta.json'))?.depsVersion, 2);
       assert.equal(mtime(join(base, repoChunksKey('loans'))), chunks, 'chunk file untouched');
       assert.equal(mtime(join(base, 'loans', 'graph.json')), graph, 'graph untouched');
       assert.deepEqual(await versions(f, 'example.org/acme/rpc'), ['loans v1.60.0']);

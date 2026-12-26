@@ -5,9 +5,11 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FsBlobStore } from '../storage/fs-blob-store.js';
 import { inventoryDigest, inventoryStale, persistInventory, runExtraction } from '../inventory/run-extraction.js';
-import { repo, tempDir } from './_inventory-repo.js';
+import { emptyRepo, repo, tempDir } from './_inventory-repo.js';
 
 const FILES = {
   'package.json': { name: '@acme/desk', dependencies: { 'left-pad': '^1.3.0' } },
@@ -74,6 +76,23 @@ describe('runExtraction', () => {
     assert.equal(out.owners.problem, 'git ls-files failed');
   });
 
+  it('a repository with no commits gives ok, empty records', async () => {
+    for (const dir of [emptyRepo(), emptyRepo(true)]) {
+      const out = await runExtraction(dir);
+      assert.deepEqual([out.deps.state, out.deps.commit, out.deps.commitDate], ['ok', '', '']);
+      assert.deepEqual([out.deps.manifests, out.deps.entries, out.deps.unsupported, out.deps.problems], [[], [], [], []]);
+      assert.deepEqual([out.owners.state, out.owners.commit, out.owners.trackedFiles], ['ok', '', 0]);
+      assert.deepEqual([out.owners.codeowners, out.owners.catalog, out.owners.problem], [null, [], undefined]);
+    }
+  });
+
+  it('a checkout whose HEAD is broken still gives failed records', async () => {
+    const r = repo(FILES);
+    writeFileSync(join(r.dir, '.git', 'HEAD'), `${'1'.repeat(40)}\n`);
+    const out = await runExtraction(r.dir);
+    assert.deepEqual([out.deps.state, out.owners.state], ['failed', 'failed']);
+  });
+
   it('persistInventory stores both records and returns what index_meta records', async () => {
     const r = repo(FILES);
     const dir = tempDir();
@@ -82,6 +101,7 @@ describe('runExtraction', () => {
     assert.deepEqual(Object.keys(fields!).sort(), ['depsVersion', 'inventoryDigest', 'ownersVersion']);
     assert.equal(inventoryStale(fields!), false);
     assert.equal(inventoryStale({ ownersVersion: 1 }), true);
+    assert.equal(inventoryStale({ depsVersion: 1, ownersVersion: 1 }), true, 'records of 3.0.x are extracted once more');
     assert.equal((await blobs.getJson<{ state: string }>('desk/deps.json'))?.state, 'ok');
     assert.equal((await blobs.getJson<{ state: string }>('desk/owners.json'))?.state, 'ok');
   });

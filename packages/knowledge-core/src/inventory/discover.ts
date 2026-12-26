@@ -47,12 +47,19 @@ export function listTracked(repoPath: string): string[] {
   }).split('\0').filter(Boolean);
 }
 
-/** The checked-out commit and its committer date. */
+/**
+ * The checked-out commit and its committer date; both '' in a repository with
+ * no commits. Any other git failure throws.
+ */
 export function headCommit(repoPath: string): { commit: string; commitDate: string } {
-  const [commit, commitDate] = execFileSync(
-    'git',
-    ['log', '-1', '--no-show-signature', '--format=%H%n%cI'],
-    { cwd: repoPath, encoding: 'utf-8', stdio: 'pipe', timeout: 30_000 },
-  ).split('\n');
-  return { commit, commitDate };
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: repoPath, encoding: 'utf-8', stdio: 'pipe', timeout: 30_000 });
+  try {
+    const [commit, commitDate] = git('log', '-1', '--no-show-signature', '--format=%H%n%cI').split('\n');
+    return { commit, commitDate };
+  } catch (err) {
+    // Empty: no ref, HEAD included, reaches a commit. A broken ref makes this throw too.
+    if (git('rev-list', '-n', '1', '--all')) throw err;
+    return { commit: '', commitDate: '' };
+  }
 }

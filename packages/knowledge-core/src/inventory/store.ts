@@ -177,14 +177,14 @@ export interface InventoryStore {
 
 const PREFIX_END = '\uffff';
 
-/** The record at `key`: null when absent, 'failed' when unreadable or not this format. */
+/** The record at `key`: null when absent, 'failed' when unreadable or not version 1 to `version`. */
 async function readRecord<T extends { version: number; state: string }>(
   blobs: BlobStorePort, key: string, version: number,
 ): Promise<T | null | 'failed'> {
   try {
     const r = await blobs.getJson<T>(key);
     if (r === null || r === undefined) return null;
-    return typeof r === 'object' && r.version === version && Array.isArray((r as any).entries ?? (r as any).catalog) ? r : 'failed';
+    return typeof r === 'object' && r.version >= 1 && r.version <= version && Array.isArray((r as any).entries ?? (r as any).catalog) ? r : 'failed';
   } catch {
     return 'failed';
   }

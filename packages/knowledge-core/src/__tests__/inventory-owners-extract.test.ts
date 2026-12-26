@@ -57,7 +57,7 @@ describe('extractOwners', () => {
       'test/fixtures/catalog-info.yaml': catalog('fixture', 'x'),
     });
     const record = extractOwners(r.dir, r.tracked);
-    assert.equal(record.version, 1);
+    assert.equal(record.version, 2);
     assert.equal(record.state, 'ok');
     assert.equal(record.commit, r.head);
     assert.ok(!Number.isNaN(Date.parse(record.commitDate)));

@@ -13,7 +13,8 @@ import {
   INVENTORY_FILE, INVENTORY_QUERY_LIMIT, type InventoryStore,
 } from '../inventory/store.js';
 import type { DepEntry, DepsRecord, OwnersRecord } from '../inventory/types.js';
-import { tempDir } from './_inventory-repo.js';
+import { persistInventory } from '../inventory/run-extraction.js';
+import { emptyRepo, repo, tempDir } from './_inventory-repo.js';
 
 const base = { commit: 'c0ffee', commitDate: '2026-11-01T00:00:00Z', extractedAt: '2026-11-02T00:00:00Z' };
 
@@ -113,6 +114,33 @@ describe('inventory store', () => {
       assert.deepEqual(store.repoStates(['loans-api']).map((s) => s.repo), ['loans-api']);
     } finally { store.close(); }
     void blobs; void dir;
+  });
+
+  it('counts an empty repository as covered: no supported manifest, ownership known', async () => {
+    const dir = tempDir();
+    const blobs = new FsBlobStore(dir);
+    await persistInventory(blobs, 'shelf-api', repo({ 'go.mod': 'module example.org/acme/shelf\n' }).dir);
+    await persistInventory(blobs, 'loan-worker', emptyRepo());
+    const m = await buildInventory(['shelf-api', 'loan-worker'], blobs, dir);
+    assert.deepEqual([m.repoCount, m.withManifest, m.withDeps, m.withOwners, m.problemRepos], [2, 1, 1, 2, 0]);
+    const store = (await openInventoryStore(join(dir, INVENTORY_FILE)))!;
+    try {
+      const [empty] = store.repoStates(['loan-worker']);
+      assert.deepEqual([empty.depsState, empty.ownersState, empty.hasManifest, empty.trackedFiles], ['ok', 'ok', false, 0]);
+    } finally { store.close(); }
+  });
+
+  it('builds from a mix of version 1 and version 2 records', async () => {
+    const dir = tempDir();
+    const blobs = new FsBlobStore(dir);
+    for (const [name, version] of [['shelf-api', 1], ['loan-worker', 2]] as const) {
+      await blobs.putJson(`${name}/deps.json`, { ...deps([dep({ name: 'left-pad', version: '1.3.0' })], {
+        manifests: [{ path: 'package.json', kind: 'package.json', ecosystem: 'npm' }],
+      }), version });
+      await blobs.putJson(`${name}/owners.json`, { ...owners(), version });
+    }
+    const m = await buildInventory(['shelf-api', 'loan-worker'], blobs, dir);
+    assert.deepEqual([m.withManifest, m.withDeps, m.withOwners, m.problemRepos], [2, 2, 2, 0]);
   });
 
   it('answers exact, case-insensitive, prefix, replaced-module and alias queries', async () => {

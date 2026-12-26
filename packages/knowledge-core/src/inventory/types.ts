@@ -1,7 +1,11 @@
 /** Records of the dependency and ownership inventory. */
 
-export const OWNERS_RECORD_VERSION = 1;
-export const DEPS_RECORD_VERSION = 1;
+/**
+ * A bump extracts every repo once more. Version 2 has the format of version 1:
+ * the store reads both.
+ */
+export const OWNERS_RECORD_VERSION = 2;
+export const DEPS_RECORD_VERSION = 2;
 
 /** Fixed texts only: a problem never carries file content or a parser message. */
 export type ProblemReason =
@@ -36,7 +40,8 @@ export interface CodeownersRule {
 }
 
 export interface OwnersRecord {
-  version: 1;
+  version: 1 | 2;
+  /** '' with `commitDate`: no commits (an ok record), or git could not say (a failed one). */
   commit: string;
   commitDate: string;
   extractedAt: string;
@@ -105,7 +110,8 @@ export type Source =
   | 'registry' | 'private-registry' | 'proxy' | 'git' | 'path' | 'workspace' | 'platform' | 'url';
 
 export interface DepsRecord {
-  version: 1;
+  version: 1 | 2;
+  /** As `OwnersRecord.commit`. */
   commit: string;
   commitDate: string;
   extractedAt: string;
