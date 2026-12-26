@@ -110,11 +110,17 @@ export async function repoFilter(
 
 type Kind = 'depsState' | 'ownersState';
 
+/** The tool whose one-repo answer says why that repo has no good record. */
+const SAYS_WHY: Record<Kind, string> = { depsState: 'get_repo_dependencies', ownersState: 'get_owners' };
+
+/** What an answer says of an ok record that has no commit. */
+export const EMPTY_REPO = 'empty repository, no commits';
+
 /** The `missing:` items for repos without a good record. */
 export function missingRecords(states: RepoStateRow[], kind: Kind, folders: string[] | undefined): string[] {
   if (!folders) {
     const without = states.filter((s) => s[kind] !== 'ok').length;
-    return without ? [`${count(without, 'repo has', 'repos have')} no inventory record (index_status lists them)`] : [];
+    return without ? [`${count(without, 'repo has', 'repos have')} no inventory record (${SAYS_WHY[kind]} on a repo says why)`] : [];
   }
   const byName = new Map(states.map((s) => [s.repo, s]));
   return folders.filter((f) => byName.get(f)?.[kind] !== 'ok')
@@ -132,13 +138,16 @@ export async function inventoryCoverage(
       if (!state || state[kind] === 'missing') return `${repo}: not extracted yet`;
       if (state[kind] === 'failed') return `${repo}: extraction failed`;
       const record = await readRecord<{ commit: string }>(ctx, repo, kind === 'depsState' ? 'deps' : 'owners');
+      if (record?.commit === '') return `${repo}: ${EMPTY_REPO}`;
       const reason = kind === 'depsState' && !state.hasManifest ? ' (no supported manifest)' : '';
       return `${repo}: inventory at ${record?.commit.slice(0, 12) || 'an unknown commit'}${reason}`;
     }));
   }
   const scope = folders ? folders.map((f) => byName.get(f)) : states;
   const ok = scope.filter((s) => s?.[kind] === 'ok').length;
-  return [`searched ${num(ok)} of ${count(scope.length, 'repo')} with an inventory record (${num(scope.length - ok)} missing or failed; index_status lists them)`];
+  const without = scope.length - ok;
+  return [`searched ${num(ok)} of ${count(scope.length, 'repo')} with an inventory record (${num(without)} missing or failed${
+    without ? `; ${SAYS_WHY[kind]} on a repo says why` : ''})`];
 }
 
 /** One handler's failure as the fixed error text; the exception goes to the log. */
@@ -462,8 +471,9 @@ async function getRepoDependencies(ctx: ServerContext, args: Record<string, unkn
     title: `# ${name} dependencies`,
     summary,
     truncated: cutLine(cuts),
-    coverage: total ? [] : [`${name}: inventory at ${record.commit.slice(0, 12) || 'an unknown commit'}${
-      record.state === 'failed' ? ' (extraction failed)' : hasManifest ? '' : ' (no supported manifest)'}`],
+    coverage: total ? [] : [record.state === 'ok' && !record.commit ? `${name}: ${EMPTY_REPO}`
+      : `${name}: inventory at ${record.commit.slice(0, 12) || 'an unknown commit'}${
+        record.state === 'failed' ? ' (extraction failed)' : hasManifest ? '' : ' (no supported manifest)'}`],
     commit: inventoryCommit(record),
   });
 

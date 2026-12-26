@@ -17,7 +17,7 @@ import { BusyError } from '../zoekt/errors.js';
 import type { ServerContext } from '../server.js';
 import { indexedRepo } from './coverage.js';
 import {
-  capped, cell, count, cutLine, guarded, inventoryCommit, inventoryCoverage, inventoryStore, missingRecords, notBuilt, num,
+  capped, cell, count, cutLine, EMPTY_REPO, guarded, inventoryCommit, inventoryCoverage, inventoryStore, missingRecords, notBuilt, num,
   readRecord, repoArg, repoFilter, reposArg, row,
 } from './dependencies.js';
 import { formatArg, header, inlineCode, oneLine, reposLine } from './output.js';
@@ -259,7 +259,9 @@ function catalogSection(record: OwnersRecord | null, t: Target): Section {
   return out;
 }
 
-async function authorsSection(clone: string | undefined, t: Target, sinceDays: number, maxAuthors: number): Promise<Section> {
+async function authorsSection(
+  clone: string | undefined, t: Target, sinceDays: number, maxAuthors: number, empty: boolean,
+): Promise<Section> {
   const unavailable = (why: string): Section => {
     const text = `Git authorship unavailable: ${why}`;
     return { detailed: ['## Git authorship', text], concise: [text], cuts: [] };
@@ -267,7 +269,10 @@ async function authorsSection(clone: string | undefined, t: Target, sinceDays: n
   if (!clone) return unavailable('this repo has no local clone on this server.');
   const state = await OWNER_HOOKS.historyState(clone);
   if (state === 'off') return unavailable('history is off on this server.');
-  if (state === 'pending') return unavailable('this repo\'s history is not migrated yet.');
+  // An empty repo gets no history marker, so it stays 'pending' until it has a commit.
+  if (state === 'pending') {
+    return unavailable(empty && !await headFromFiles(clone) ? `${EMPTY_REPO}.` : 'this repo\'s history is not migrated yet.');
+  }
   const days = Math.min(sinceDays, historyDays() ?? sinceDays);
   let authors: PathAuthor[];
   try {
@@ -321,10 +326,12 @@ async function getOwners(ctx: ServerContext, args: Record<string, unknown>): Pro
   const t = await target(repo.path, path, repo.folder, cloneHead ?? record?.commit ?? '', tracked);
   if ('error' in t) return fail(t.error);
 
+  const empty = record?.state === 'ok' && !record.commit;
   const moved = cloneHead && record?.commit && cloneHead !== record.commit ? cloneHead : null;
   const sections = [codeownersSection(record, t, tracked, moved), catalogSection(record, t)];
   if (args.authors !== false) {
-    sections.push(await authorsSection(repo.path, t, (args.sinceDays as number | undefined) ?? 365, (args.maxAuthors as number | undefined) ?? 5));
+    sections.push(await authorsSection(
+      repo.path, t, (args.sinceDays as number | undefined) ?? 365, (args.maxAuthors as number | undefined) ?? 5, empty));
   }
   const found = sections.flatMap((s) => (s.found ? [s.found] : []));
   const shownPath = t.path ? `${t.folder ? `${t.path}/` : t.path} in ` : '';
@@ -332,6 +339,7 @@ async function getOwners(ctx: ServerContext, args: Record<string, unknown>): Pro
     title: `# Owners of ${shownPath}${repo.folder}`,
     summary: `Found ${count(found.length, 'source')}${found.length ? `: ${found.join(', ')}` : ''}`,
     truncated: cutLine(sections.flatMap((s) => s.cuts)),
+    coverage: empty ? [`${repo.folder}: ${EMPTY_REPO}`] : [],
     commit: inventoryCommit(record),
   });
   const body = args.response_format === 'concise'

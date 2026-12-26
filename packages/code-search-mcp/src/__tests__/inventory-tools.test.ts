@@ -12,14 +12,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import {
-  buildKBFromPath, extractOwners, failedOwners, getBlobStore, invalidateRetriever, listTracked, resetLlmConfig, type OwnersRecord,
+  buildKBFromPath, extractDependencies, extractOwners, failedOwners, getBlobStore, invalidateRetriever, listTracked, resetLlmConfig, type OwnersRecord, type RepoStateRow,
 } from '@esankhan3/anvil-knowledge-core';
 
 import { resetServerConfig, resolvedKnowledgeConfig } from '../core/env-config.js';
 import { markReady } from './fixtures/history-repo.js';
 import { HistoryReadTimeout, type PathAuthor } from '../history/git-read.js';
 import type { ServerContext } from '../server.js';
-import { handleDependencyTool, registerDependencyTools } from '../tools/dependencies.js';
+import { handleDependencyTool, inventoryCoverage, missingRecords, registerDependencyTools } from '../tools/dependencies.js';
 import { handleIndexTool } from '../tools/index-tools.js';
 import { handleOwnerTool, OWNER_HOOKS, OWNER_LIMITS, parseOwnerQuery, registerOwnerTools } from '../tools/owners.js';
 import { BIN, baseEnv, exitWithin, getJson, makeRepo, spawnProc, tmp, waitFor } from './_harness.js';
@@ -305,6 +305,54 @@ describe('inventory tools', () => {
     } finally {
       await blobs.putJson(key, saved);
     }
+  });
+
+  it('says an empty repository is empty', async () => {
+    const empty = join(ws, 'loan-worker');
+    execFileSync('git', ['init', '-q', '-b', 'main', empty]);
+    const blobs = getBlobStore(PROJECT, resolvedKnowledgeConfig());
+    const saved = await blobs.getJson('isbn-tools/deps.json');
+    try {
+      await blobs.putJson('loan-worker/deps.json', extractDependencies(empty, []));
+      await blobs.putJson('loan-worker/owners.json', extractOwners(empty, []));
+      const deps = await text('get_repo_dependencies', { repo: 'loan-worker' });
+      assert.match(deps, /\ncoverage: loan-worker: empty repository, no commits(\n|$)/);
+      assert.doesNotMatch(deps, /unknown commit|Extraction failed|extraction failed/);
+      for (const response_format of ['detailed', 'concise']) {
+        const owners = await text('get_owners', { repo: 'loan-worker', authors: false, response_format });
+        assert.match(owners, /\ncoverage: loan-worker: empty repository, no commits(\n|$)/);
+        assert.doesNotMatch(owners, /Extraction failed/);
+      }
+      // An empty clone never gets a history marker: it is not waiting for a migration.
+      const real = OWNER_HOOKS.historyState;
+      OWNER_HOOKS.historyState = async () => 'pending';
+      try {
+        assert.match(await text('get_owners', { repo: 'loan-worker' }), /\nGit authorship unavailable: empty repository, no commits\.(\n|$)/);
+      } finally { OWNER_HOOKS.historyState = real; }
+      // A cross-repo answer's coverage of a named repo reads the record's commit.
+      await blobs.putJson('isbn-tools/deps.json', extractDependencies(empty, []));
+      assert.match(await text('find_package_usage', { package: 'nothing-such', repos: 'isbn-tools' }),
+        /\ncoverage: isbn-tools: empty repository, no commits(\n|$)/);
+    } finally {
+      await blobs.putJson('isbn-tools/deps.json', saved);
+      await blobs.delete('loan-worker/deps.json');
+      await blobs.delete('loan-worker/owners.json');
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  it('points at a tool that says why a repo has no record', async () => {
+    const state = (repo: string, s: 'ok' | 'failed'): RepoStateRow =>
+      ({ repo, depsState: s, ownersState: s, hasManifest: null, trackedFiles: null, problems: 0, unsupported: [], digest: null });
+    const states = [state('shelf-api', 'ok'), state('loan-worker', 'failed')];
+    assert.deepEqual(missingRecords(states, 'depsState', undefined),
+      ['1 repo has no inventory record (get_repo_dependencies on a repo says why)']);
+    assert.deepEqual(missingRecords(states, 'ownersState', undefined),
+      ['1 repo has no inventory record (get_owners on a repo says why)']);
+    assert.deepEqual(await inventoryCoverage(ctx(), states, 'depsState', undefined),
+      ['searched 1 of 2 repos with an inventory record (1 missing or failed; get_repo_dependencies on a repo says why)']);
+    assert.deepEqual(await inventoryCoverage(ctx(), states, 'ownersState', undefined),
+      ['searched 1 of 2 repos with an inventory record (1 missing or failed; get_owners on a repo says why)']);
   });
 
   it('keeps only repos with the drift asked for, for a named owner', async () => {

@@ -278,7 +278,7 @@
     "args": {
       "owner": "circus"
     },
-    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed; index_status lists them)\n\nKnown owner names that start alike: circulation"
+    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed)\n\nKnown owner names that start alike: circulation"
   },
   {
     "tool": "find_owned_by",
@@ -286,6 +286,6 @@
       "owner": "circus",
       "response_format": "concise"
     },
-    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed; index_status lists them)\n\nKnown owner names that start alike: circulation"
+    "text": "Found 0 repos for owner \"circus\"\ntruncated: no\ncoverage: searched 3 of 3 repos with an inventory record (0 missing or failed)\n\nKnown owner names that start alike: circulation"
   }
 ]
