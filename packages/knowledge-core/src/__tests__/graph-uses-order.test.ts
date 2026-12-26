@@ -50,6 +50,7 @@ const uses = (g: GraphifyOutput, from: string): string[] => g.links
   .map((e) => `${e.target} @${e.line} ${e.confidence}`);
 
 const edgeSet = (g: GraphifyOutput): string[] => g.links.map((e) => JSON.stringify(e)).sort();
+const assertNoRepeats = (g: GraphifyOutput): void => assert.deepEqual(edgeSet(g), [...new Set(edgeSet(g))]);
 const moduleOrder = (g: GraphifyOutput): string[] => g.nodes.filter((n) => n.type === 'module').map((n) => n.id);
 
 /** A build that reads every directory in reverse name order. */
@@ -106,11 +107,13 @@ describe('uses edges and file order', () => {
       write(root, PANEL, FILES[PANEL]);
       const importer = await incrementalGraphUpdate(before, [PANEL], [], root, { repoName: 'shelf-api' });
       assert.deepEqual(uses(importer, PANEL), [`${DUE} @2 0.95`]);
+      assertNoRepeats(importer);
 
       // The changed file defines what an unchanged, earlier one already imports.
       write(root, DATES, `${FILES[DATES]}export function formatFine() {}\n`);
       const definer = await incrementalGraphUpdate(importer, [DATES], [], root, { repoName: 'shelf-api' });
-      assert.ok(uses(definer, 'src/components/FinePanel.tsx').includes(`${DATES}::formatFine @1 0.95`));
+      assert.deepEqual(uses(definer, 'src/components/FinePanel.tsx'), [`${DATES}::formatFine @1 0.95`]);
+      assertNoRepeats(definer);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -1302,17 +1302,9 @@ export async function incrementalGraphUpdate(
       return sourceExists && targetExists && (sourceIsNew || targetIsNew);
     });
 
-    // Also keep edges between existing nodes that reference entities from changed files
-    // (e.g., if file B imports from changed file A, B's import edge should be updated)
-    const updatedEdges = freshGraph.links.filter(e => {
-      const sourceKept = keptNodeIds.has(e.source);
-      const targetNew = newNodeIds.has(e.target);
-      return sourceKept && targetNew;
-    });
-
     return {
       nodes: [...keptNodes, ...newNodes],
-      links: [...keptEdges, ...newEdges, ...updatedEdges],
+      links: [...keptEdges, ...newEdges],
       coverage: freshGraph.coverage,
     };
   } catch (err) {
