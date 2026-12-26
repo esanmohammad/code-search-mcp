@@ -528,13 +528,13 @@ function resolveCallTarget(
   const sameFile = candidates.find(c => c.startsWith(callerFile + '::') && c !== callerEntityId);
   if (sameFile) return { targetId: sameFile, confidence: 0.9 };
 
-  // 2. Imported file candidate
+  // 2. Imported file candidate (the first by id, whatever order the files were read in)
   const callerImports = fileImportTargets.get(callerFile);
   if (callerImports) {
-    const importedCandidate = candidates.find(c => {
+    const importedCandidate = candidates.filter(c => {
       const candidateFile = c.split('::')[0];
       return callerImports.has(candidateFile);
-    });
+    }).sort()[0];
     if (importedCandidate) return { targetId: importedCandidate, confidence: 0.85 };
   }
 
@@ -697,8 +697,9 @@ const NEWER_LANGUAGES = new Set(['csharp', 'ruby', 'kotlin']);
 /** Version of what a repo's graph holds; bump it with any change to that
  *  content. An index whose meta records another version (absent = 1) gets its
  *  graph rebuilt, without re-chunking or re-embedding.
- *  v2: import configs, symbolic links skipped, source lines on nodes and edges. */
-export const GRAPH_BUILD_VERSION = 2;
+ *  v2: import configs, symbolic links skipped, source lines on nodes and edges.
+ *  v3: 'uses' edges to symbols defined in files read after the importing one. */
+export const GRAPH_BUILD_VERSION = 3;
 
 /** Source files one repo's graph covers (CODE_SEARCH_GRAPH_MAX_FILES). */
 export const DEFAULT_GRAPH_MAX_FILES = 20_000;
@@ -792,6 +793,8 @@ export async function buildAstGraph(
 
   // Per-file import targets (for call disambiguation)
   const fileImportTargets = new Map<string, Set<string>>();
+  // Resolved named imports, for the 'uses' edges once every symbol is registered
+  const namedImportTargets: Array<{ source: string; target: string; names: string[]; line: number | undefined }> = [];
 
   // Initialize tree-sitter (best-effort — falls back to regex if unavailable)
   await ensureTreeSitter();
@@ -921,7 +924,7 @@ export async function buildAstGraph(
       }
     }
 
-    // Phase 2a — Import edges (file-level + entity-level 'uses')
+    // Phase 2a — Import edges (file-level)
     // JS/TS specifiers come from the parse (multi-line, `export … from`, `import()`),
     // whether or not the file defines anything; the text scan only when it failed.
     const isScript = lang === 'typescript' || lang === 'javascript';
@@ -946,7 +949,7 @@ export async function buildAstGraph(
       }
     }
 
-    // Phase 2b — Entity-level 'uses' edges from named imports
+    // Named imports, resolved here; Phase 2b turns them into edges
     const namedImports = isScript && tsResult
       ? tsResult.imports.filter((i) => i.names.length > 0).map((i) => ({ specifier: i.source, names: i.names, line: i.startLine + 1 }))
       : isScript
@@ -956,21 +959,26 @@ export async function buildAstGraph(
       const resolved = resolveImportFull(ni.specifier, relPath, lang, relPaths, wsMap, goModulePath, goPackageMap, phpNamespaceMap, jsIndex);
       if (!resolved) continue;
       importTargetSet.add(resolved);
-
-      for (const name of ni.names) {
-        // Look for the specific entity in the target file
-        const targetEntityId = `${resolved}::${name}`;
-        const candidates = sameFamilyCandidates(name, relPath, symbolToIds);
-        if (candidates?.includes(targetEntityId)) {
-          edges.push({ source: relPath, target: targetEntityId, type: 'uses', confidence: 0.95, line: ni.line });
-        } else if (candidates && candidates.length === 1) {
-          // Single candidate with the imported name — likely correct
-          edges.push({ source: relPath, target: candidates[0], type: 'uses', confidence: 0.85, line: ni.line });
-        }
-      }
+      namedImportTargets.push({ source: relPath, target: resolved, names: ni.names, line: ni.line });
     }
 
     fileImportTargets.set(relPath, importTargetSet);
+  }
+
+  // Phase 2b — Entity-level 'uses' edges from named imports, after Phase 1:
+  // the imported symbol's file may come after the importing one.
+  for (const { source, target, names, line } of namedImportTargets) {
+    for (const name of names) {
+      // Look for the specific entity in the target file
+      const targetEntityId = `${target}::${name}`;
+      const candidates = sameFamilyCandidates(name, source, symbolToIds);
+      if (candidates.includes(targetEntityId)) {
+        edges.push({ source, target: targetEntityId, type: 'uses', confidence: 0.95, line });
+      } else if (candidates.length === 1) {
+        // Single candidate with the imported name — likely correct
+        edges.push({ source, target: candidates[0], type: 'uses', confidence: 0.85, line });
+      }
+    }
   }
 
   // Phase 3 — Type reference edges
