@@ -469,7 +469,11 @@ async function findOwnedBy(ctx: ServerContext, args: Record<string, unknown>): P
   }
   let rows = lines.length;
   const bodyOf = (n: number): string[] => [...intro, ...lines.slice(0, n)];
-  while (rows > 0 && `${headOf(rows)}\n\n${bodyOf(rows).join('\n')}`.length > OWNER_LIMITS.answerTok4 * 4) rows--;
+  // bodyOf(n).join('\n').length from running sums, so the cut does not rejoin the body for each row.
+  const sums = [intro.reduce((s, l) => s + l.length, 0)];
+  for (const l of lines) sums.push(sums[sums.length - 1] + l.length);
+  const bodyLength = (n: number): number => sums[n] + Math.max(0, intro.length + n - 1);
+  while (rows > 0 && headOf(rows).length + 2 + bodyLength(rows) > OWNER_LIMITS.answerTok4 * 4) rows--;
   return capped(headOf(rows), bodyOf(rows), OWNER_LIMITS.answerTok4);
 }
 
