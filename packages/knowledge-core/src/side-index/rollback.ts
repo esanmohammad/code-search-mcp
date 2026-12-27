@@ -196,7 +196,8 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 /** Delete the main versions no published manifest needs, by their manifest
  *  files, then the `_indices` directories no remaining manifest reads. An
  *  optimize would write a copy of every index to prune; this writes nothing to
- *  the table (the data files of the removed versions go at the next fold-in).
+ *  the table (LanceDB's cleanup removes the data files of the removed versions
+ *  once they are older than 7 days).
  *  Kept: the latest, `m`'s main, `prev`, `restored` and `recent` versions, and
  *  any superseded less than CODE_SEARCH_LANCE_RETENTION_HOURS ago. Needs the
  *  sole writer. Never throws (logs instead). */
@@ -280,7 +281,7 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
 async function pruneIndexDirs(main: VectorStore, dir: string, kept: number[], olderThan: number, result: MainPruneResult, warn: (msg: string) => void): Promise<void> {
   const leave = (why: string): void => {
     result.skipped = why;
-    warn(`${why}; index directories left for the fold-in`);
+    warn(`${why}; index directories left for LanceDB's cleanup`);
   };
   const versionsDir = join(dir, '_versions');
   const manifests = new Map<number, ManifestIndexes>();

@@ -645,8 +645,7 @@ foldSideIntoMain({ main, side, g, heavy, retrainBackoff, calibration? }):   ← 
   ├─ 3. maintainVectorIndex(main, …, { allowRetrain: heavy && !retrainBackoff,
   │                                    allowCalibration: heavy, sideIndex: true,
   │                                    cleanupOlderThan: foldPruneCutoff(g, …) })
-  │       one optimize: folds every index, compacts, prunes versions older than the cutoff
-  │       and files no manifest names (deleteUnverified);
+  │       one optimize: folds every index, compacts, prunes versions older than the cutoff;
   │       a due retrain / calibration outside the heavy window is deferred
   │       (retrainDeferredSince / calibrationDeferredSince in the record);
   │       the record stays in memory until the fold-in is published
@@ -663,7 +662,7 @@ pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every r
   └─ delete the _indices directories no remaining manifest's index section names, only when
      every manifest parses, every kept version's segments match Lance's indexStats,
      and every parsed uuid names a directory with files
-  (their data files go at the next fold-in)
+  (their data files go with LanceDB's cleanup once older than 7 days)
 ```
 
 ## 15. Search host — a request and a swap

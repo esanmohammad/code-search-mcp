@@ -433,7 +433,7 @@ API (`VectorStorePort` plus the write-path extras):
 | `ensureVectorIndex({ minRows, retrain })` | build the IVF vector index when absent (≥ `minRows`), or retrain it in place |
 | `vectorIndexState()` | row count + the vector index's indexed / unindexed rows |
 | `hasUnindexedRows()` | whether any index has appended rows it has not folded in |
-| `optimizeIndexes({ cleanupOlderThan?, deleteUnverified? })` | fold appended rows into every index, compact, prune old versions |
+| `optimizeIndexes({ cleanupOlderThan? })` | fold appended rows into every index, compact, prune old versions |
 | `setCalibratedNprobes(n)` | the probe count readers use (see probes per query below) |
 
 `getChunksByEntity`, `searchByEntityName`, `searchByEntitySubstring`,
@@ -1276,7 +1276,8 @@ the others, then the `_indices` directories that no remaining manifest's index
 section names (`lance-manifest.ts`), and only when every manifest parses, for
 every kept version the parsed segments are those Lance's `indexStats` counts,
 and every parsed uuid names a directory with files. It writes nothing to the table and needs no window or disk budget. The
-data files of the removed versions go at the next fold-in (`deleteUnverified`).
+data files of the removed versions are removed by LanceDB's normal cleanup once
+they are older than 7 days.
 A remote store, or a table without V2 manifest names, is skipped.
 
 ### 22.5 Scheduler and status (`triggers.ts`, `quarantine.ts`)

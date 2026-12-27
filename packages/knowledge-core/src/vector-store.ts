@@ -571,7 +571,7 @@ export class VectorStore implements VectorStorePort {
    *  compact fragments). Run on the write path AFTER an incremental embed so the
    *  unindexed tail doesn't grow across reindexes and drag scans back in. Work is
    *  proportional to the NEW data, not the whole table. Non-fatal. */
-  async optimizeIndexes(opts?: { cleanupOlderThan?: Date; deleteUnverified?: boolean }): Promise<void> {
+  async optimizeIndexes(opts?: { cleanupOlderThan?: Date }): Promise<void> {
     if (!this.table) return;
     this.lastOptimize = null;
     try {
@@ -584,7 +584,7 @@ export class VectorStore implements VectorStorePort {
       // broadcast) so an in-flight reader never loses the version it has open;
       // an hour is far past it.
       const hours = Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS) || 1;
-      await this.table.optimize({ cleanupOlderThan: opts?.cleanupOlderThan ?? new Date(Date.now() - hours * 3_600_000), deleteUnverified: opts?.deleteUnverified });
+      await this.table.optimize({ cleanupOlderThan: opts?.cleanupOlderThan ?? new Date(Date.now() - hours * 3_600_000) });
       const after = before ? await this.datasetFiles().catch(() => null) : null;
       if (before && after) {
         this.lastOptimize = optimizeStats(before, after);

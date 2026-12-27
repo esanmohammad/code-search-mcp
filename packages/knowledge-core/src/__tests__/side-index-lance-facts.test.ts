@@ -9,7 +9,7 @@
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeChunk } from '../types.js';
 import type { SideManifest } from '../side-index/manifest.js';
@@ -294,7 +294,7 @@ describe('side index: LanceDB facts', () => {
     t.close();
   });
 
-  it('F5: the data file of a hand-deleted version survives a cleanup, and deleteUnverified removes it once older than the cutoff', async () => {
+  it('F5: the data file of a hand-deleted version survives a cleanup until it is 7 days old, and deleteUnverified removes it once older than the cutoff', async () => {
     const t = await fixture('f5');
     const dataFiles = (): string[] => readdirSync(join(tableDir('f5'), 'data'));
     const before = dataFiles();
@@ -315,6 +315,12 @@ describe('side index: LanceDB facts', () => {
     assert.ok(existsSync(file), 'kept: no manifest names it, but it is younger than 7 days');
     await t.optimize({ cleanupOlderThan: cutoff, deleteUnverified: true });
     assert.ok(!existsSync(file), 'deleteUnverified removes it');
+    // What the prune by hand relies on: without it, the same file goes once it is 7 days old.
+    writeFileSync(file, 'x');
+    const week = new Date(Date.now() - 8 * 24 * 3_600_000);
+    utimesSync(file, week, week);
+    await t.optimize({ cleanupOlderThan: cutoff });
+    assert.ok(!existsSync(file), 'older than 7 days: removed by the normal cleanup');
     const o = await openTableAt(db, 'f5', kept);
     assert.deepEqual((await allRows(o, SELECT)).map(rowDigest).sort(), want, 'the kept version reads the same');
     o.close(); t.close();
@@ -440,7 +446,7 @@ describe('side index: LanceDB facts', () => {
     assert.deepEqual(result.removedVersions, all.filter((v) => !keep.includes(v)));
     assert.ok(result.removedDirs > 0 && indexDirs('f4').length === indexDirCount - result.removedDirs);
     assert.ok(result.freedBytes > 0);
-    assert.equal(bytesUnder(join(tableDir('f4'), 'data')), dataBytes, 'data files are left to the fold-in');
+    assert.equal(bytesUnder(join(tableDir('f4'), 'data')), dataBytes, 'data files are left to LanceDB\'s cleanup');
     assert.deepEqual(await versionNumbers(t), keep);
     await assert.rejects(openTableAt(db, 'f4', all[12]));
     for (const v of keep) {

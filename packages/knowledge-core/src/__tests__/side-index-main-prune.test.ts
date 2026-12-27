@@ -539,7 +539,7 @@ describe('side index: a run prunes main to what is published', () => {
     }));
   });
 
-  it('I4: the fold-in\'s optimize removes the unverified files of versions deleted by hand', async (t) => {
+  it('I4: the fold-in\'s optimize keeps the unverified files of versions deleted by hand until LanceDB\'s 7 days', async (t) => {
     await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
       f.repo('r0', { 'src/a.ts': fn('alpha') });
       f.repo('r1', { 'src/k.ts': fn('untouched') }); // stays in main
@@ -574,11 +574,11 @@ describe('side index: a run prunes main to what is published', () => {
       assert.equal((await manifestOf(f)).foldEpoch, g.foldEpoch + 1, 'the run is a fold-in');
       const [fold, ...more] = calls.filter((c) => c.table === 'chunks');
       assert.equal(more.length, 0);
-      assert.equal(fold.deleteUnverified, true);
+      assert.equal(fold.deleteUnverified, undefined, 'another process may have a write in flight');
       const oldestPin = Math.min(...[g.main, g.side, g.prev!.main, g.prev!.side, ...g.recent!.flatMap((r) => [r.main, r.side])].map((v) => Date.parse(v.versionTime)));
       const late = oldestPin - H - fold.cleanupOlderThan!.getTime(); // foldPruneCutoff: less the measured time too
       assert.ok(late >= 0 && late < 60_000, `the cutoff is ${late} ms before the oldest pinned version less 1 h`);
-      assert.ok(!existsSync(join(table, 'data', orphan)), 'the orphan data file is gone');
+      assert.ok(existsSync(join(table, 'data', orphan)), 'the orphan data file is younger than 7 days: kept');
       assert.ok((await f.search('alphaThree')).length > 0);
     }));
   });
