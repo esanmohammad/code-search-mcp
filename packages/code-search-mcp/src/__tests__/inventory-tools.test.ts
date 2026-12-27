@@ -437,10 +437,18 @@ describe('inventory tools', () => {
     }
   });
 
+  it('finds a default-namespace catalog group by its @org/team name', async () => {
+    const found = await text('find_owned_by', { owner: '@acme/circulation' });
+    assert.match(found.split('\n')[0], /: CODEOWNERS in 2 repos, catalog-info in 1 repo \(showing 2\)$/);
+    assert.match(found, /\n\| shelf-web \|.*Component loans-service \(group:default\/circulation\)/);
+  });
+
   it('parses owner queries', () => {
-    assert.deepEqual(parseOwnerQuery('@Acme/Core'), { name: 'core', qualifier: 'acme', kind: 'group' });
+    assert.deepEqual(parseOwnerQuery('@Acme/Core'), { name: 'core', qualifier: 'acme', qualifierFrom: 'org', kind: 'group' });
     assert.deepEqual(parseOwnerQuery('@abyron'), { name: 'abyron', kind: 'user' });
-    assert.deepEqual(parseOwnerQuery('group:default/x'), { name: 'x', qualifier: 'default', kind: 'group' });
+    assert.deepEqual(parseOwnerQuery('group:default/x'), { name: 'x', qualifier: 'default', qualifierFrom: 'namespace', kind: 'group' });
+    assert.deepEqual(parseOwnerQuery('Other/x'), { name: 'x', qualifier: 'other', qualifierFrom: 'namespace' });
+    assert.deepEqual(parseOwnerQuery('x'), { name: 'x' });
     assert.deepEqual(parseOwnerQuery('user:x'), { name: 'x', kind: 'user' });
     assert.deepEqual(parseOwnerQuery('a@acme.example'), { name: 'a@acme.example', kind: 'email' });
   });

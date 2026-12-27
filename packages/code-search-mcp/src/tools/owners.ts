@@ -53,7 +53,7 @@ const TOOLS = [
   },
   {
     name: 'find_owned_by',
-    description: 'What an owner owns across all indexed repos: the CODEOWNERS rules that name it (with how many files each rule owns) and the catalog-info.yaml entities whose spec.owner names it, per repo, with catalog-vs-CODEOWNERS drift as data. owner is a team or user as written in either source: @org/team, team, group:default/team, user:name or @login; matching uses the last name part, case-insensitive, and an org or namespace given in owner must also match. owner "*" with drift lists every repo with that drift status. Names are not validated: the server cannot see team membership or whether a team exists.',
+    description: 'What an owner owns across all indexed repos: the CODEOWNERS rules that name it (with how many files each rule owns) and the catalog-info.yaml entities whose spec.owner names it, per repo, with catalog-vs-CODEOWNERS drift as data. owner is a team or user as written in either source: @org/team, team, group:default/team, user:name or @login; matching uses the last name part, case-insensitive, and an @org/team matches that org\'s CODEOWNERS teams and catalog groups in the default namespace (or one named like the org); group:default/team matches both sources; any other namespace must match exactly. owner "*" with drift lists every repo with that drift status. Names are not validated: the server cannot see team membership or whether a team exists.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -353,7 +353,7 @@ async function getOwners(ctx: ServerContext, args: Record<string, unknown>): Pro
 // ----------------------------------------------------------- find_owned_by --
 
 /** `@org/team`, `@login`, `group:ns/x`, `user:x`, `ns/x`, `x` or an email, as the store compares them. */
-export function parseOwnerQuery(owner: string): { name: string; qualifier?: string; kind?: string } {
+export function parseOwnerQuery(owner: string): { name: string; qualifier?: string; qualifierFrom?: 'org' | 'namespace'; kind?: string } {
   if (/^[^@\s]+@[^@\s]+$/.test(owner)) return { name: owner.toLowerCase(), kind: 'email' };
   const at = owner.startsWith('@');
   const kind = /^([A-Za-z]+):/.exec(owner)?.[1].toLowerCase();
@@ -361,7 +361,7 @@ export function parseOwnerQuery(owner: string): { name: string; qualifier?: stri
   const slash = rest.lastIndexOf('/');
   return {
     name: rest.slice(slash + 1).toLowerCase(),
-    ...(slash >= 0 ? { qualifier: rest.slice(0, slash).toLowerCase() } : {}),
+    ...(slash >= 0 ? { qualifier: rest.slice(0, slash).toLowerCase(), qualifierFrom: at ? 'org' as const : 'namespace' as const } : {}),
     // CODEOWNERS `@org/team` is a team, so a group; `@login` a user.
     ...(kind ? { kind } : at ? { kind: slash < 0 ? 'user' : 'group' } : {}),
   };
