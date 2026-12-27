@@ -255,9 +255,14 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
     // The manifests must be gone on disk before any directory they read is.
     try {
       const handle = await open(versionsDir, 'r');
-      try { await handle.sync(); } finally { await handle.close(); }
+      try {
+        sideCrash('main-prune-fsync');
+        await handle.sync();
+      } finally { await handle.close(); }
     } catch (err) {
-      warn(`${versionsDir}: ${errorText(err)}`);
+      result.skipped = `${versionsDir} not synced: ${errorText(err)}`;
+      warn(`${result.skipped}; no index directory deleted`);
+      return result;
     }
     sideCrash('after-main-prune-manifests');
     await pruneIndexDirs(main, dir, kept, supersededBefore, result, warn);

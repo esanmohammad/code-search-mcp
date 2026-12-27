@@ -156,6 +156,7 @@ export type SideCrashPoint =
   | 'after-fold-add'
   | 'after-optimize'
   | 'after-side-clear'
+  | 'main-prune-fsync' // a hook that throws here stands for a failed fsync: caught, not a crash
   | 'after-main-prune-manifests';
 
 export const SIDE_CRASH_POINTS: readonly SideCrashPoint[] = [

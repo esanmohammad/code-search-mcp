@@ -309,6 +309,21 @@ describe('side index: the set-based prune of main', () => {
     assert.deepEqual(await answers(), want);
   });
 
+  it('U3: a failed fsync of _versions: a WARN, the result says why, no directory deleted', async () => {
+    const c = await copy();
+    const keep = versions.at(-1)!.version;
+    const dirs = dirsOf(c.table);
+    const logs: string[] = [];
+    setSideIndexCrashHook((p) => { if (p === 'main-prune-fsync') throw new Error('injected fsync failure'); });
+    let result;
+    try {
+      result = await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(keep), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    } finally { setSideIndexCrashHook(null); }
+    assert.deepEqual(dirsOf(c.table), dirs);
+    assert.match(result.skipped ?? '', /injected fsync failure/);
+    assert.ok(logs.some((l) => l.startsWith('WARN side index: main prune') && l.includes('injected fsync failure')), logs.join('\n'));
+  });
+
   it('U4: one line when something was removed, none when nothing was; an old main-prune skip record is dropped', async () => {
     const c = await copy();
     const keep = versions.at(-1)!.version;

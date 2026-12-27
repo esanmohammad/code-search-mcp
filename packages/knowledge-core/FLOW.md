@@ -658,7 +658,7 @@ disk budget (before the fold-in):                             ← disk-budget.ts
 pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every run; writes nothing)
   keep  the latest, main, prev.main, restored.main, recent[].main (their window + R),
         and versions superseded < R (CODE_SEARCH_LANCE_RETENTION_HOURS)
-  ├─ delete the manifest files of the other versions; fsync _versions
+  ├─ delete the manifest files of the other versions; fsync _versions (on failure, stop here)
   └─ delete the _indices directories no remaining manifest's index section names, only when
      every manifest parses, every kept version's segments match Lance's indexStats,
      and every parsed uuid names a directory with files
