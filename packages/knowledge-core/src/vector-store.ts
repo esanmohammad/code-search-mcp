@@ -483,6 +483,11 @@ export class VectorStore implements VectorStorePort {
     }
   }
 
+  /** The table's dataset directory; null for a non-local store. */
+  datasetDir(): string | null {
+    return this.isLocal ? join(this.dbPath, `${this.tableName}.lance`) : null;
+  }
+
   /** Files of the table's dataset directory: relative path to size in bytes.
    *  null for a non-local store (`s3://`, …) or before the table exists. */
   async datasetFiles(): Promise<Map<string, number> | null> {

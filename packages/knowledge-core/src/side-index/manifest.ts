@@ -167,7 +167,8 @@ export type SideCrashPoint =
   | 'after-rename-before-signal'
   | 'after-fold-add'
   | 'after-optimize'
-  | 'after-side-clear';
+  | 'after-side-clear'
+  | 'after-main-prune-manifests';
 
 export const SIDE_CRASH_POINTS: readonly SideCrashPoint[] = [
   'after-main-delete', 'after-side-add', 'after-side-optimize', 'inside-verify', 'after-temp-manifest-write',

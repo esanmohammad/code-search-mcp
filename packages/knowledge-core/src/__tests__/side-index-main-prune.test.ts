@@ -1,93 +1,25 @@
 /**
- * A fold-in leaves at most one extra
- * copy of main. The pre-fold main version is pinned by the fold's manifest
- * (`prev`) and its `recent` entry for 1 h + measured run time M; the cutoff of
- * the version cleanup (unchanged) only reaches it later, about publish +
- * 2 x (1 h + M). The fold's manifest therefore records the pre-fold version
- * (`mainPruneVersion`) and the debt (`mainPruneAfter`) stays until that
- * version is gone: each publishing run past `mainPruneAfter` retries, and skips
- * the main optimize while the cutoff cannot reach the version yet.
- *
- * Time is simulated, because real Lance timestamps are seconds apart here: Date
- * is moved on (node:test mock timers), a version created while it is moved on
- * by X is reported by listVersions X later, and a cutoff handed to
- * Table.optimize is mapped back to the real timestamps (and corrected for the
- * age LanceDB computes with the mocked clock), so the versions age by X.
+ * The set-based prune of main (side-index/rollback.ts, pruneUnpinnedMain):
+ * main keeps the versions a published manifest pins, the latest, and those
+ * superseded less than the retention window ago; the index directories no
+ * remaining version reads go with the others. It writes nothing to the table.
+ * U1-U4 drive the function on a real small table through its `now` argument.
  */
 
-import { describe, it, mock } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readSideManifest } from '@esankhan3/anvil-knowledge-core';
-import type { SideManifest } from '@esankhan3/anvil-knowledge-core';
-import { resolveVectorTarget } from '../storage/resolve.js';
-import { fn, withKbFixture } from './kb-fixture.js';
-import type { KbFixture } from './kb-fixture.js';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { SideManifest } from '../side-index/manifest.js';
+import { SIDE_FOLD_SKIP_KEY, setSideIndexCrashHook } from '../side-index/manifest.js';
+import { pruneUnpinnedMain } from '../side-index/rollback.js';
+import { readManifestIndexes, setManifestParseHook, v2ManifestName } from '../side-index/lance-manifest.js';
+import { VectorStore } from '../vector-store.js';
+import { tempRoot } from './_side-model.js';
 
 const H = 3_600_000;
-const SIDE_ENV = { CODE_SEARCH_SIDE_INDEX: '1', CODE_SEARCH_FOLD_WINDOW: '', CODE_SEARCH_SIDE_MAX_ROWS: '1000000', CODE_SEARCH_LANCE_RETENTION_HOURS: '0.0000001' };
-
-async function withTable<T>(f: KbFixture, body: (tbl: any, db: any) => Promise<T>): Promise<T> {
-  const t = resolveVectorTarget(f.project, f.config);
-  const db = await (await import('@lancedb/lancedb')).connect(t.uri);
-  const tbl = await db.openTable('chunks');
-  try { return await body(tbl, db); } finally { tbl.close(); db.close(); }
-}
-
-const mainVersions = (f: KbFixture): Promise<number[]> =>
-  withTable(f, async (tbl) => (await tbl.listVersions()).map((v: { version: number }) => v.version));
-
-const realNow = (): number => performance.timeOrigin + performance.now();
-
-/** The simulated clock: see the header. `calls` records every optimize with a cleanup cutoff. */
-async function simulatedClock(f: KbFixture): Promise<{
-  calls: Array<{ table: string; cutoff: Date }>;
-  at: (elapsedMs: number, body: () => Promise<void>) => Promise<void>;
-  restore: () => void;
-}> {
-  const proto = await withTable(f, async (tbl) => Object.getPrototypeOf(tbl));
-  const realList = proto.listVersions;
-  const realOptimize = proto.optimize;
-  const sim = { x: 0, offsets: new Map<string, number>() };
-  const calls: Array<{ table: string; cutoff: Date }> = [];
-  const offsetOf = (tbl: { name: string }, version: number): number => {
-    const k = `${tbl.name}@${version}`;
-    if (!sim.offsets.has(k)) sim.offsets.set(k, sim.x);
-    return sim.offsets.get(k)!;
-  };
-  proto.listVersions = async function (this: { name: string }) {
-    const vs: Array<{ version: number; timestamp: Date }> = await realList.call(this);
-    return vs.map((v) => ({ ...v, timestamp: new Date(new Date(v.timestamp).getTime() + offsetOf(this, v.version)) }));
-  };
-  proto.optimize = async function (this: { name: string }, opts?: { cleanupOlderThan?: Date }) {
-    if (!opts?.cleanupOlderThan) return realOptimize.call(this, opts);
-    calls.push({ table: this.name, cutoff: opts.cleanupOlderThan });
-    const vs: Array<{ version: number; timestamp: Date }> = await realList.call(this);
-    const kept = vs
-      .map((v) => ({ real: new Date(v.timestamp).getTime(), sim: new Date(v.timestamp).getTime() + offsetOf(this, v.version) }))
-      .filter((v) => v.sim >= opts.cleanupOlderThan!.getTime());
-    const realCutoff = kept.length > 0 ? Math.min(...kept.map((v) => v.real)) - 1 : realNow() + 1000;
-    return realOptimize.call(this, { ...opts, cleanupOlderThan: new Date(realCutoff + (Date.now() - realNow())) });
-  };
-  const prime = async (): Promise<void> => {
-    for (const name of ['chunks', 'chunks_side']) {
-      const t = resolveVectorTarget(f.project, f.config);
-      const db = await (await import('@lancedb/lancedb')).connect(t.uri);
-      const tbl = await db.openTable(name);
-      try { await tbl.listVersions(); } finally { tbl.close(); db.close(); }
-    }
-  };
-  await prime();
-  return {
-    calls,
-    at: async (elapsedMs, body) => {
-      await prime(); // every version so far was created at the previous elapsed time
-      sim.x = elapsedMs;
-      mock.timers.enable({ apis: ['Date'], now: realNow() + elapsedMs });
-      try { await body(); } finally { mock.timers.reset(); await prime(); }
-    },
-    restore: () => { proto.listVersions = realList; proto.optimize = realOptimize; },
-  };
-}
+const TINY = '0.0000001';
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 function withEnv<T>(vars: Record<string, string | undefined>, body: () => Promise<T>): Promise<T> {
   const prev: Record<string, string | undefined> = {};
@@ -100,119 +32,255 @@ function withEnv<T>(vars: Record<string, string | undefined>, body: () => Promis
   });
 }
 
-const manifestOf = async (f: KbFixture): Promise<SideManifest> => (await readSideManifest(f.storage().blobs))!;
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const blobsOf = (store = new Map<string, unknown>()): any => ({
+  getJson: async (k: string) => store.get(k) ?? null, putJson: async (k: string, v: unknown) => { store.set(k, v); },
+  delete: async (k: string) => { store.delete(k); }, exists: async (k: string) => store.has(k),
+});
 
-/** G1 bootstrap, G2 side run, then fold-in F (G3). Returns the manifests. */
-async function foldIn(f: KbFixture): Promise<{ g2: SideManifest; g3: SideManifest }> {
-  f.repo('r0', { 'src/a.ts': fn('alpha') + fn('beta'), 'src/b.ts': fn('gamma') });
-  f.repo('r1', { 'src/c.ts': fn('delta') });
-  await f.index();
-  f.write('r0', 'src/a.ts', fn('alphaTwo') + fn('beta'));
-  f.git('r0', 'add', '-A'); f.commit('r0');
-  await f.index();
-  const g2 = await manifestOf(f);
-  f.write('r0', 'src/b.ts', fn('gammaTwo'));
-  f.commit('r0');
-  await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index());
-  const g3 = await manifestOf(f);
-  assert.equal(g3.foldEpoch, g2.foldEpoch + 1, 'the third run is a fold-in');
-  return { g2, g3 };
+const pin = (version: number) => ({ version, versionTime: new Date().toISOString() });
+/** A published manifest pinning main version `main`, plus `extra`. */
+const manifestPinning = (main: number, extra: Record<string, unknown> = {}): SideManifest => ({
+  format: 1, generation: 2, publishedAt: new Date().toISOString(),
+  main: { ...pin(main), rows: 0, deletedRows: 0 }, side: { ...pin(1), rows: 0 }, prev: null, ...extra,
+}) as unknown as SideManifest;
+
+const versionsOf = async (store: VectorStore): Promise<number[]> => (await store.rawTable().listVersions()).map((v: { version: number }) => v.version);
+const dirsOf = (table: string): string[] => readdirSync(join(table, '_indices')).sort();
+const manifestsOf = (table: string): string[] => readdirSync(join(table, '_versions')).filter((f) => f.endsWith('.manifest')).sort();
+const manifestPath = (table: string, version: number): string => join(table, '_versions', v2ManifestName(version));
+
+/** Every index directory a remaining manifest reads exists and holds files. */
+function assertNothingMissing(table: string): void {
+  for (const file of manifestsOf(table)) {
+    for (const i of readManifestIndexes(readFileSync(join(table, '_versions', file))).indexes) {
+      const dir = join(table, '_indices', i.uuid);
+      assert.ok(existsSync(dir) && readdirSync(dir).length > 0, `${file} reads ${i.name} in ${i.uuid}`);
+    }
+  }
 }
 
-describe('side index: main is pruned once a fold-in\'s protection is over', () => {
-  it('the debt stays until the pre-fold main version is gone; no main optimize before the cutoff reaches it', async (t) => {
-    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
-      const { g2, g3 } = await foldIn(f);
-      const m0 = g2.main.version; // the pre-fold main version
-      assert.equal(g3.prev!.main.version, m0);
-      assert.equal(g3.mainPruneVersion, m0, 'the fold-in records the pre-fold main version');
-      assert.ok(g3.mainPruneAfter, 'the fold-in records when its protection ends');
-      const measured = Date.parse(g3.mainPruneAfter!) - Date.parse(g3.publishedAt) - H; // M
-      assert.ok(measured >= 0);
-      const E = H + measured; // 1 h + M
-      assert.ok((await mainVersions(f)).includes(m0), 'the fold-in\'s own prune keeps the pre-fold version');
+describe('side index: the set-based prune of main', () => {
+  let root: string;
+  let base: string;
+  let versions: Array<{ version: number; time: number }>;
+  let copies = 0;
 
-      // A reader holding the pre-fold snapshot.
-      const lancedb = await import('@lancedb/lancedb');
-      const db = await lancedb.connect(resolveVectorTarget(f.project, f.config).uri);
-      const reader0 = await db.openTable('chunks');
-      await reader0.checkout(m0);
-      const rowsAtM0 = await reader0.countRows();
-      assert.ok(rowsAtM0 > 0);
+  before(async () => {
+    const lancedb = await import('@lancedb/lancedb');
+    root = tempRoot('main-prune');
+    base = join(root, 'base');
+    const db = await lancedb.connect(base);
+    const t = await db.createTable('chunks', Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, text: `word${i % 7} common` })));
+    await t.createIndex('id', { config: lancedb.Index.btree() });
+    await t.createIndex('text', { config: lancedb.Index.fts() });
+    for (let g = 0; g < 3; g++) {
+      await sleep(60);
+      await t.delete(`id = 'r${g}'`);
+      await sleep(60);
+      await t.optimize({ cleanupOlderThan: new Date(0) }); // a copy of the indexes
+    }
+    versions = (await t.listVersions()).map((v: any) => ({ version: v.version as number, time: v.timestamp.getTime() as number }));
+    t.close(); db.close();
+  });
+  after(() => { rmSync(root, { recursive: true, force: true }); });
 
-      const clock = await simulatedClock(f);
-      const mainOptimizes = (): number => clock.calls.filter((c) => c.table === 'chunks').length;
-      try {
-        // R1: the first publishing run past mainPruneAfter. Every main version is still newer than
-        // the cutoff (the fold's own versions pin publish - 1 h), so nothing to prune: no main optimize, debt kept.
-        await clock.at(E + 60_000, async () => {
-          f.write('r0', 'src/a.ts', fn('alphaThree') + fn('beta'));
-          f.commit('r0');
-          await f.index();
-        });
-        const g4 = await manifestOf(f);
-        assert.equal(g4.generation, g3.generation + 1);
-        assert.ok(g4.main.version > g3.main.version, 'R1 committed a main version (tombstones)');
-        assert.equal(mainOptimizes(), 0, 'R1 does not optimize main: the cutoff cannot reach the pre-fold version yet');
-        assert.ok(!f.log().some((l) => /pruning main/.test(l)), 'no prune attempt logged');
-        assert.ok((await mainVersions(f)).includes(m0), 'the pre-fold version is still there');
-        assert.equal(g4.mainPruneAfter, g3.mainPruneAfter, 'the debt is carried');
-        assert.equal(g4.mainPruneVersion, m0);
-        assert.equal(await reader0.countRows(), rowsAtM0, 'the reader of the pre-fold snapshot still reads');
-        assert.ok((await f.search('alphaThree')).length > 0);
+  async function copy(): Promise<{ dir: string; table: string; store: VectorStore }> {
+    const dir = join(root, `copy${++copies}`);
+    cpSync(base, dir, { recursive: true });
+    const store = new VectorStore(dir);
+    await store.init();
+    return { dir, table: join(dir, 'chunks.lance'), store };
+  }
 
-        // A restart: the debt is in the manifest, read fresh from the blob store.
-        const reread = await manifestOf(f);
-        assert.equal(reread.mainPruneVersion, m0);
-        assert.equal(reread.mainPruneAfter, g3.mainPruneAfter);
+  it('U1: each rule of the keep set keeps a version on its own, and lets it go just past its bound', async () => {
+    const first = versions[0].version; // what m.main pins when the rule under test is another
+    const latest = versions.at(-1)!.version;
+    const v = versions[4].version;
+    const successor = versions[5].time;
+    assert.ok(v !== first && v !== latest);
+    const far = (): Date => new Date(Date.now() + 100 * H);
+    const kept = async (m: SideManifest, now: Date, retention: string | null = TINY): Promise<number[]> => { // null: unset
+      const c = await copy();
+      await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: retention ?? undefined }, () => pruneUnpinnedMain(c.store, m, blobsOf(), () => {}, now));
+      assertNothingMissing(c.table);
+      return versionsOf(c.store);
+    };
+    // main (and latest): prev null and no recent entry.
+    assert.deepEqual(await kept(manifestPinning(first), far()), [first, latest]);
+    assert.deepEqual(await kept(manifestPinning(v), far()), [v, latest]);
+    assert.deepEqual(await kept(manifestPinning(first, { prev: { main: pin(v), side: pin(1) } }), far()), [first, v, latest], 'prev');
+    assert.deepEqual(await kept(manifestPinning(first, { restored: { main: v, side: 1 } }), far()), [first, v, latest], 'restored');
+    // recent: superseded + 1 h + measured + the retention window.
+    const at = Date.now();
+    const recent = (supersededAt: string): SideManifest => manifestPinning(first, { recent: [{ main: pin(v), side: pin(1), supersededAt, measuredMs: 5000 }] });
+    const end = at + H + 5000 + 2 * H;
+    assert.deepEqual(await kept(recent(new Date(at).toISOString()), new Date(end), '2'), [first, v, latest], 'inside the recent window');
+    assert.ok(!(await kept(recent(new Date(at).toISOString()), new Date(end + 1), '2')).includes(v), 'past the recent window');
+    assert.deepEqual(await kept(recent('not a time'), far()), [first, v, latest], 'an unparseable supersededAt keeps');
+    // Superseded less than the retention window ago (unset and 0 mean 1 h).
+    for (const retention of [null, '0', '1']) {
+      assert.ok((await kept(manifestPinning(first), new Date(successor + H - 1), retention)).includes(v), `retention ${retention}: kept just inside 1 h`);
+      assert.ok(!(await kept(manifestPinning(first), new Date(successor + H), retention)).includes(v), `retention ${retention}: gone at 1 h`);
+    }
+    assert.ok(!(await kept(manifestPinning(first), new Date(successor + 1000), TINY)).includes(v), 'a tiny retention window');
+  });
 
-        // R1b: later, still inside the second window: same.
-        await clock.at(E + 30 * 60_000, async () => {
-          f.write('r1', 'src/c.ts', fn('deltaTwo'));
-          f.commit('r1');
-          await f.index();
-        });
-        const g5 = await manifestOf(f);
-        assert.equal(g5.generation, g4.generation + 1);
-        assert.equal(mainOptimizes(), 0, 'still no main optimize');
-        assert.equal(g5.mainPruneVersion, m0);
-        assert.ok((await mainVersions(f)).includes(m0));
+  it('U2: a remote store and V1 manifest names are skipped, logged once', async () => {
+    const logs: string[] = [];
+    const log = (l: string): void => { logs.push(l); };
+    const remote = new VectorStore('s3://bucket/prefix');
+    for (let i = 0; i < 2; i++) assert.ok((await pruneUnpinnedMain(remote, manifestPinning(1), blobsOf(), log)).skipped);
+    assert.deepEqual(logs, ['side index: main prune skipped: not a local table (versions are pruned by the fold-in only)']);
 
-        // A reader of the snapshot the next run will hold as m.prev.
-        const reader1 = await db.openTable('chunks');
-        await reader1.checkout(g5.main.version);
-        const rowsAtG5 = await reader1.countRows();
+    const lancedb = await import('@lancedb/lancedb');
+    const dir = join(root, 'v1');
+    const db = await lancedb.connect(dir, { storageOptions: { new_table_enable_v2_manifest_paths: 'false' } });
+    const t = await db.createTable('chunks', [{ id: 'a' }, { id: 'b' }]);
+    await t.delete(`id = 'a'`);
+    await t.delete(`id = 'b'`);
+    assert.equal(await (t as any).usesV2ManifestPaths(), false);
+    const store = new VectorStore(dir);
+    await store.init();
+    logs.length = 0;
+    const before = manifestsOf(join(dir, 'chunks.lance'));
+    await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, async () => {
+      for (let i = 0; i < 2; i++) assert.ok((await pruneUnpinnedMain(store, manifestPinning(3), blobsOf(), log, new Date(Date.now() + H))).skipped);
+    });
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /main prune skipped: .*V2 manifest/);
+    assert.deepEqual(manifestsOf(join(dir, 'chunks.lance')), before);
+    t.close(); db.close();
+  });
 
-        // R2: publish + 2 x (1 h + M) + 15 min. The cutoff has reached the pre-fold version: pruned, debt paid.
-        await clock.at(2 * E + 15 * 60_000, async () => {
-          f.write('r0', 'src/b.ts', fn('gammaThree'));
-          f.commit('r0');
-          await f.index();
-        });
-        const g6 = await manifestOf(f);
-        const after = await mainVersions(f);
-        assert.ok(mainOptimizes() >= 1, 'R2 pruned main');
-        assert.ok(!after.includes(m0), `the pre-fold main version ${m0} is gone (versions ${after.join(',')})`);
-        assert.ok(after.includes(g6.main.version) && after.includes(g6.prev!.main.version), 'the published and previous main versions stay');
-        assert.equal(g6.prev!.main.version, g5.main.version);
-        assert.equal(g6.mainPruneAfter, undefined, 'the debt is cleared');
-        assert.equal(g6.mainPruneVersion, undefined);
-        assert.equal(g6.generation, g5.generation + 1, 'clearing the debt does not publish a new generation');
-        assert.equal(await reader1.countRows(), rowsAtG5, 'the reader holding m.prev still reads');
-        assert.ok((await f.search('gammaThree')).length > 0, 'search still works');
+  it('U2: a pinned version that is not listed: a WARN every time, nothing deleted', async () => {
+    const c = await copy();
+    const [manifests, dirs] = [manifestsOf(c.table), dirsOf(c.table)];
+    const logs: string[] = [];
+    await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, async () => {
+      for (const m of [manifestPinning(9999), manifestPinning(versions[0].version, { prev: { main: pin(9999), side: pin(1) } })]) {
+        await pruneUnpinnedMain(c.store, m, blobsOf(), (l) => logs.push(l), new Date(Date.now() + H));
+      }
+    });
+    assert.deepEqual(logs, Array(2).fill('WARN side index: main prune skipped: pinned version 9999 is not listed'));
+    assert.deepEqual(manifestsOf(c.table), manifests);
+    assert.deepEqual(dirsOf(c.table), dirs);
+  });
 
-        // The debt is gone for good: a later run does not touch main again.
-        const before = mainOptimizes();
-        await clock.at(2 * E + 60 * 60_000, async () => {
-          f.write('r1', 'src/c.ts', fn('deltaThree'));
-          f.commit('r1');
-          await f.index();
-        });
-        assert.equal(mainOptimizes(), before, 'no main prune once the debt is paid');
-        reader1.close();
-      } finally { clock.restore(); }
-      reader0.close(); db.close();
-    }));
+  it('U2: a corrupt or wrong manifest keeps every index directory', async () => {
+    const [first, doomed] = [versions[0].version, versions[4].version];
+    const run = async (c: { store: VectorStore }, logs: string[]) => withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY },
+      () => pruneUnpinnedMain(c.store, manifestPinning(first), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    /** LanceDB itself can't list a table holding a corrupt manifest: hand the prune the list from before. */
+    const keepList = async (c: { store: VectorStore }): Promise<void> => {
+      const table = c.store.rawTable();
+      const list = await table.listVersions();
+      table.listVersions = async () => list;
+    };
+
+    // As LanceDB is: the list fails, so nothing at all is deleted.
+    let c = await copy();
+    writeFileSync(manifestPath(c.table, doomed), 'garbage');
+    let [manifests, dirs] = [manifestsOf(c.table), dirsOf(c.table)];
+    let logs: string[] = [];
+    await run(c, logs);
+    assert.ok(logs.some((l) => /^WARN side index: main prune/.test(l)), logs.join('\n'));
+    assert.deepEqual(manifestsOf(c.table), manifests);
+    assert.deepEqual(dirsOf(c.table), dirs);
+
+    for (const [name, victim, content] of [
+      ['a doomed manifest of garbage', doomed, () => Buffer.from('garbage')],
+      ['a doomed manifest holding another version', doomed, (t: string) => readFileSync(manifestPath(t, versions.at(-1)!.version))],
+      ['a kept manifest of garbage', first, () => Buffer.from('garbage')],
+    ] as const) {
+      c = await copy();
+      await keepList(c);
+      writeFileSync(manifestPath(c.table, victim), content(c.table));
+      dirs = dirsOf(c.table);
+      logs = [];
+      const result = await run(c, logs);
+      assert.ok(existsSync(manifestPath(c.table, victim)), `${name}: the file is kept`);
+      assert.ok(!existsSync(manifestPath(c.table, versions[3].version)), `${name}: the other unneeded manifests go`);
+      assert.ok(logs.some((l) => l.startsWith('WARN side index: main prune') && l.includes(v2ManifestName(victim))), `${name}: ${logs.join('\n')}`);
+      assert.equal(result.removedDirs, 0);
+      assert.deepEqual(dirsOf(c.table), dirs, `${name}: no directory deleted`);
+    }
+  });
+
+  it('U2: parsed directories that disagree with Lance: a WARN naming the version, no directory deleted', async () => {
+    const c = await copy();
+    const latest = versions.at(-1)!.version;
+    const dirs = dirsOf(c.table);
+    const logs: string[] = [];
+    setManifestParseHook((p) => (p.version === latest ? { ...p, indexes: p.indexes.slice(1) } : p));
+    try {
+      await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(latest), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    } finally { setManifestParseHook(null); }
+    assert.ok(logs.some((l) => l.startsWith(`WARN side index: main prune: version ${latest}`) && /\{.*\}.*\{.*\}/.test(l)), logs.join('\n'));
+    assert.deepEqual(dirsOf(c.table), dirs);
+  });
+
+  it('U2: an unreferenced directory newer than the retention window is kept', async () => {
+    const c = await copy();
+    const dir = join(c.table, '_indices', '00000000-0000-4000-8000-000000000000');
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'part'), 'x');
+    const prune = () => withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: undefined }, () => pruneUnpinnedMain(c.store, manifestPinning(versions.at(-1)!.version), blobsOf(), () => {}));
+    await prune();
+    assert.ok(existsSync(dir), 'it may belong to a write in flight');
+    const old = new Date(Date.now() - 2 * H);
+    utimesSync(dir, old, old);
+    assert.equal((await prune()).removedDirs, 1);
+    assert.ok(!existsSync(dir));
+  });
+
+  it('U3: a crash between the manifests and the directories leaves only orphans, which the next call removes', async () => {
+    const lancedb = await import('@lancedb/lancedb');
+    const c = await copy();
+    const keep = [versions[4].version, versions.at(-1)!.version];
+    const answers = async (): Promise<unknown[]> => {
+      const db = await lancedb.connect(c.dir);
+      const t = await db.openTable('chunks');
+      const out: unknown[] = [];
+      for (const v of keep) {
+        await t.checkout(v);
+        out.push([v, await t.countRows(), (await t.query().where(`id = 'r10'`).toArray()).length, (await t.search('common', 'fts', 'text').limit(5).toArray()).map((r: any) => r.id)]);
+      }
+      t.close(); db.close();
+      return out;
+    };
+    const want = await answers();
+    const dirs = dirsOf(c.table);
+    const logs: string[] = [];
+    const prune = () => withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(keep[0]), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    setSideIndexCrashHook((p) => { if (p === 'after-main-prune-manifests') throw new Error('injected crash'); });
+    try { await prune(); } finally { setSideIndexCrashHook(null); }
+    assert.ok(logs.some((l) => l.includes('injected crash')), logs.join('\n'));
+    assert.deepEqual(await versionsOf(c.store), keep, 'the manifests are gone');
+    assert.deepEqual(dirsOf(c.table), dirs, 'the directories are not');
+    assertNothingMissing(c.table);
+    assert.deepEqual(await answers(), want);
+
+    assert.ok((await prune()).removedDirs > 0);
+    assertNothingMissing(c.table);
+    const used = new Set(manifestsOf(c.table).flatMap((f) => readManifestIndexes(readFileSync(join(c.table, '_versions', f))).indexes.map((i) => i.uuid)));
+    assert.deepEqual(dirsOf(c.table), [...used].sort());
+    assert.deepEqual(await answers(), want);
+  });
+
+  it('U4: one line when something was removed, none when nothing was; an old main-prune skip record is dropped', async () => {
+    const c = await copy();
+    const keep = versions.at(-1)!.version;
+    const store = new Map<string, unknown>([[SIDE_FOLD_SKIP_KEY, { 'main-prune': { at: new Date().toISOString(), reason: 'disk budget' } }]]);
+    const logs: string[] = [];
+    const prune = () => withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(keep), blobsOf(store), (l) => logs.push(l), new Date(Date.now() + H)));
+    const result = await prune();
+    const removed = versions.map((v) => v.version).filter((v) => v !== keep);
+    assert.equal(logs.length, 1, logs.join('\n'));
+    assert.match(logs[0], new RegExp(`^side index: main prune: removed versions ${removed.join(',')} \\(${removed.length}\\), ${result.removedDirs} index directories \\(\\d+\\.\\d GB\\); kept ${keep} \\(published, prev, recent, latest, superseded < 1e-7 h\\); \\d+ ms$`));
+    assert.ok(!store.has(SIDE_FOLD_SKIP_KEY));
+    logs.length = 0;
+    const again = await prune();
+    assert.deepEqual([again.removedVersions, again.removedDirs], [[], 0]);
+    assert.deepEqual(logs, []);
   });
 });

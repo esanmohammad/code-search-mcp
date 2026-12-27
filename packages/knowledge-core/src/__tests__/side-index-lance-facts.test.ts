@@ -13,8 +13,9 @@ import { existsSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, ut
 import { join } from 'node:path';
 import type { CodeChunk } from '../types.js';
 import type { SideManifest } from '../side-index/manifest.js';
-import { pruneVersions } from '../side-index/rollback.js';
-import type { VectorStore } from '../vector-store.js';
+import { pruneUnpinnedMain, pruneVersions } from '../side-index/rollback.js';
+import { readManifestIndexes, v2ManifestName } from '../side-index/lance-manifest.js';
+import { VectorStore } from '../vector-store.js';
 import {
   CHUNK_COLUMNS, DIMS, allRows, buildTextAndScalarIndexes, connect, esc, lance, makeRng, openTableAt,
   rowDigest, seedList, tableRow, tempRoot, type Rng,
@@ -317,5 +318,164 @@ describe('side index: LanceDB facts', () => {
     const o = await openTableAt(db, 'f5', kept);
     assert.deepEqual((await allRows(o, SELECT)).map(rowDigest).sort(), want, 'the kept version reads the same');
     o.close(); t.close();
+  });
+
+  /** A table with versions of every kind: adds, deletes, optimizes, a compaction after a 20% delete, a retrain, a restore. Nothing is pruned. */
+  async function everyKind(name: string): Promise<any> {
+    const l = await lance();
+    const t = await fixture(name);
+    await t.createIndex('project', { config: l.Index.bitmap() });
+    await t.createIndex('language', { config: l.Index.bitmap() });
+    const optimize = () => t.optimize({ cleanupOlderThan: new Date(0) });
+    const add = (from: number, n: number) => t.add(Array.from({ length: n }, (_, i) => fixtureRow(rng, from + i)));
+    const drop = (from: number, n: number) => t.delete(`id IN (${Array.from({ length: n }, (_, i) => esc(`row-${from + i}`)).join(',')})`);
+    await add(5000, 200);
+    await drop(0, 20);
+    await optimize();
+    const early = await t.version();
+    await drop(100, 1100);
+    await optimize(); // compaction
+    await t.createIndex('vector', { config: l.Index.ivfFlat({ numPartitions: 8 }), replace: true });
+    await add(6000, 100);
+    await optimize();
+    const restore = await openTableAt(db, name, early);
+    await restore.restore();
+    restore.close();
+    await t.checkoutLatest();
+    await drop(4000, 10);
+    await optimize();
+    return t;
+  }
+
+  /** `{index name: segment count}` of a list of index names. */
+  const countOf = (names: string[]): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const n of names.sort()) out[n] = (out[n] ?? 0) + 1;
+    return out;
+  };
+  const parsedAt = (name: string, version: number): ReturnType<typeof readManifestIndexes> => readManifestIndexes(readFileSync(manifestPath(name, version)));
+  const filledDirs = (name: string): string[] => indexDirs(name).filter((d) => readdirSync(join(tableDir(name), '_indices', d)).length > 0);
+
+  it('F3: readManifestIndexes reads the directories each kind of version uses, as listIndices and indexStats count them', async () => {
+    const t = await everyKind('f3');
+    const versions = await versionNumbers(t);
+    assert.ok(versions.length >= 15, `${versions.length} versions`);
+    let overCounted = 0;
+    for (const v of versions) {
+      const parsed = parsedAt('f3', v);
+      assert.equal(parsed.version, v);
+      assert.equal(v2ManifestName(v), `${(2n ** 64n - 1n) - BigInt(v)}.manifest`);
+      const h = await openTableAt(db, 'f3', v);
+      const stats: Record<string, number> = {};
+      for (const i of (await h.listIndices()).sort((a: any, b: any) => a.name.localeCompare(b.name))) stats[i.name] = (await h.indexStats(i.name))!.numIndices!;
+      h.close();
+      assert.deepEqual(countOf(parsed.indexes.map((i) => i.name)), stats, `version ${v}`);
+      // A byte search of the whole file also finds the removed uuids its transaction names.
+      const buf = readFileSync(manifestPath('f3', v));
+      const found = indexDirs('f3').filter((d) => buf.includes(Buffer.from(d.replace(/-/g, ''), 'hex'))).length;
+      if (found > parsed.indexes.length) overCounted++;
+    }
+    assert.ok(overCounted > 0, 'an index commit names more uuids than its index section');
+
+    await new Promise((r) => setTimeout(r, 1100));
+    await t.optimize({ cleanupOlderThan: new Date() });
+    const used = new Set((await versionNumbers(t)).flatMap((v) => parsedAt('f3', v).indexes.map((i) => i.uuid)));
+    assert.deepEqual(filledDirs('f3'), [...used].sort(), 'after a cleanup, the non-empty directories are exactly the ones the remaining manifests read');
+    t.close();
+  });
+
+  const noBlobs = { getJson: async () => null, putJson: async () => {}, delete: async () => {}, exists: async () => false } as any;
+  async function tinyRetention<T>(body: () => Promise<T>): Promise<T> {
+    const was = process.env.CODE_SEARCH_LANCE_RETENTION_HOURS;
+    process.env.CODE_SEARCH_LANCE_RETENTION_HOURS = '0.0000001';
+    try { return await body(); } finally {
+      if (was === undefined) delete process.env.CODE_SEARCH_LANCE_RETENTION_HOURS; else process.env.CODE_SEARCH_LANCE_RETENTION_HOURS = was;
+    }
+  }
+  async function storeOf(name: string): Promise<VectorStore> {
+    const store = new VectorStore(root, undefined, undefined, undefined, { tableName: name });
+    await store.init();
+    return store;
+  }
+
+  it('F4: after a prune by hand, the kept versions read identically and the table keeps working, with the time-based cleanup too', async () => {
+    const t = await everyKind('f4');
+    const all = await versionNumbers(t);
+    const [older, old, latest] = [all[11], all[all.length - 6], all[all.length - 1]];
+    const keep = [older, old, latest];
+    const queries: Array<[string, any]> = [
+      ['vector', randomVector(rng)], ['fts', 'amber'], ['match', 'cedar'], ['phrase', PHRASES[0]], ['scan', `repoName = 'repo-3' AND filePath = 'src/m10.ts'`],
+    ];
+    const answers = async (table: any): Promise<unknown> => ({
+      // Text and scan queries take every match, sorted: equal scores come back in any order.
+      queries: await Promise.all(queries.map(([k, a]) => runKind(table, k, a, k === 'vector' ? 20 : 10_000)
+        .then((rows) => rows.map((r: any) => `${r.id} ${rowDigest(r)} ${r._distance ?? r._score ?? ''}`).sort()))),
+      rows: (await allRows(table, SELECT)).map(rowDigest).sort(),
+    });
+    const fresh = async (v: number): Promise<unknown> => {
+      const own = await (await lance()).connect(root); // its own caches: files are read from disk
+      const h = await own.openTable('f4');
+      await h.checkout(v);
+      const out = await answers(h);
+      h.close(); own.close();
+      return out;
+    };
+    const want = new Map<number, unknown>();
+    const held = new Map<number, any>();
+    for (const v of keep) { want.set(v, await fresh(v)); held.set(v, await openTableAt(db, 'f4', v)); }
+    const dataBytes = bytesUnder(join(tableDir('f4'), 'data'));
+    const indexDirCount = indexDirs('f4').length;
+
+    const pin = (version: number) => ({ version, versionTime: new Date().toISOString() });
+    const manifest = {
+      format: 1, generation: 3, publishedAt: new Date().toISOString(),
+      main: { ...pin(latest), rows: 0, deletedRows: 0 }, side: { ...pin(1), rows: 0 },
+      prev: { main: pin(old), side: pin(1) },
+      recent: [{ main: pin(older), side: pin(1), supersededAt: new Date().toISOString(), measuredMs: 0 }],
+    } as unknown as SideManifest;
+    await new Promise((r) => setTimeout(r, 20));
+    const store = await storeOf('f4');
+    const result = await tinyRetention(() => pruneUnpinnedMain(store, manifest, noBlobs, () => {}));
+
+    assert.deepEqual(result.removedVersions, all.filter((v) => !keep.includes(v)));
+    assert.ok(result.removedDirs > 0 && indexDirs('f4').length === indexDirCount - result.removedDirs);
+    assert.ok(result.freedBytes > 0);
+    assert.equal(bytesUnder(join(tableDir('f4'), 'data')), dataBytes, 'data files are left to the fold-in');
+    assert.deepEqual(await versionNumbers(t), keep);
+    await assert.rejects(openTableAt(db, 'f4', all[12]));
+    for (const v of keep) {
+      assert.deepEqual(await fresh(v), want.get(v), `version ${v}, a new handle`);
+      assert.deepEqual(await answers(held.get(v)), want.get(v), `version ${v}, a handle held across the prune`);
+      held.get(v).close();
+    }
+    const restore = await openTableAt(db, 'f4', older);
+    await restore.restore();
+    restore.close();
+    await t.checkoutLatest();
+    await t.add([fixtureRow(rng, 8000)]);
+    await t.delete(`id IN ('row-8000')`);
+    await t.optimize();
+    await new Promise((r) => setTimeout(r, 1100));
+    await t.optimize({ cleanupOlderThan: new Date() });
+    assert.ok((await t.countRows()) > 0);
+    t.close(); store.rawTable().close();
+  });
+
+  it('F6: a cleanup leaves the directory of each index it removed, empty; the prune removes them', async () => {
+    const t = await fixture('f6');
+    await t.optimize({ cleanupOlderThan: new Date(0) });
+    await new Promise((r) => setTimeout(r, 1100));
+    await t.delete(`id IN ('row-1')`);
+    await t.optimize({ cleanupOlderThan: new Date() });
+    const empty = indexDirs('f6').filter((d) => !filledDirs('f6').includes(d));
+    assert.ok(empty.length > 0, 'the removed index copies left their directories');
+    const latest = await t.version();
+    const pin = { version: latest, versionTime: new Date().toISOString() };
+    const manifest = { format: 1, generation: 1, publishedAt: pin.versionTime, main: { ...pin, rows: 0, deletedRows: 0 }, side: { ...pin, rows: 0 }, prev: null } as unknown as SideManifest;
+    await new Promise((r) => setTimeout(r, 20));
+    const store = await storeOf('f6');
+    await tinyRetention(() => pruneUnpinnedMain(store, manifest, noBlobs, () => {}));
+    assert.deepEqual(empty.filter((d) => existsSync(join(tableDir('f6'), '_indices', d))), []);
+    t.close(); store.rawTable().close();
   });
 });

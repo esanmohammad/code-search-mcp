@@ -3,9 +3,15 @@
  * version-cleanup cutoff.
  */
 
+import { existsSync } from 'node:fs';
+import { open, readFile, readdir, rm, stat, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { BlobStorePort } from '../storage/ports.js';
 import type { VectorStore } from '../vector-store.js';
-import { SIDE_MANIFEST_TMP_KEY, sideMutant, writeSideManifest } from './manifest.js';
+import { readManifestIndexes, v2ManifestName } from './lance-manifest.js';
+import type { ManifestIndexes } from './lance-manifest.js';
+import { SIDE_MANIFEST_TMP_KEY, sideCrash, sideMutant, writeSideManifest } from './manifest.js';
 import type { PinnedVersion, RecentVersions, SideManifest } from './manifest.js';
 import { clearFoldSkip, gb, mainDiskBudget, recordFoldSkip } from './disk-budget.js';
 import { foldWindows } from './triggers.js';
@@ -240,4 +246,149 @@ export async function pruneMainWhenDue(main: VectorStore, m: SideManifest, measu
   const { mainPruneAfter: _owedAfter, mainPruneVersion: _owedVersion, mainPruneVersionTime: _owedTime, ...rest } = m;
   await writeSideManifest(blobs, rest);
   return rest as SideManifest;
+}
+
+export interface MainPruneResult {
+  removedVersions: number[];
+  removedDirs: number;
+  freedBytes: number;
+  /** Why nothing, or no index directory, was deleted. */
+  skipped?: string;
+}
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** Delete the main versions no published manifest needs, by their manifest
+ *  files, then the `_indices` directories no remaining manifest reads. An
+ *  optimize would write a copy of every index to prune; this writes nothing to
+ *  the table (the data files of the removed versions go at the next fold-in).
+ *  Kept: the latest, `m`'s main, `prev`, `restored` and `recent` versions, and
+ *  any superseded less than CODE_SEARCH_LANCE_RETENTION_HOURS ago. Needs the
+ *  sole writer. Never throws (logs instead). */
+export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blobs: BlobStorePort, log: (msg: string) => void, now = new Date()): Promise<MainPruneResult> {
+  const started = Date.now();
+  const result: MainPruneResult = { removedVersions: [], removedDirs: 0, freedBytes: 0 };
+  const warn = (msg: string): void => log(`WARN side index: main prune: ${msg}`);
+  const skip = (why: string): MainPruneResult => {
+    logOnce(why, `side index: main prune skipped: ${why}`, log);
+    return { ...result, skipped: why };
+  };
+  try {
+    const dir = main.datasetDir();
+    if (!dir) return skip('not a local table (versions are pruned by the fold-in only)');
+    const table = main.rawTable();
+    if (!(await table.usesV2ManifestPaths())) return skip('the table does not use V2 manifest paths');
+
+    const versions: Array<{ version: number; timestamp: Date }> = (await table.listVersions())
+      .sort((a: { version: number }, b: { version: number }) => a.version - b.version);
+    const listed = new Set(versions.map((v) => v.version));
+    const missing = [m.main.version, m.prev?.main.version].find((v) => v !== undefined && !listed.has(v));
+    if (missing !== undefined) {
+      const why = `pinned version ${missing} is not listed`;
+      log(`WARN side index: main prune skipped: ${why}`);
+      return { ...result, skipped: why };
+    }
+    const retentionMs = (Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS) || 1) * 3_600_000;
+    const supersededBefore = now.getTime() - retentionMs;
+    const pinned = new Set([
+      m.main.version, m.prev?.main.version, m.restored?.main,
+      // Each entry's window plus the retention window.
+      ...liveRecent(m.recent, new Date(supersededBefore)).map((r) => r.main.version),
+    ]);
+    // A version is superseded at the time of the next listed one (a gap only makes that later).
+    const kept = versions
+      .filter((v, i) => i === versions.length - 1 || pinned.has(v.version) || !(new Date(versions[i + 1].timestamp).getTime() <= supersededBefore))
+      .map((v) => v.version);
+
+    const versionsDir = join(dir, '_versions');
+    for (const { version } of versions) {
+      if (kept.includes(version)) continue;
+      const path = join(versionsDir, v2ManifestName(version));
+      try {
+        const found = readManifestIndexes(await readFile(path)).version;
+        if (found !== version) throw new Error(`it holds version ${found}`);
+        await unlink(path);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+          warn(`version ${version} not removed: ${path}: ${errorText(err)}`);
+          continue;
+        }
+      }
+      result.removedVersions.push(version);
+    }
+    // The manifests must be gone on disk before any directory they read is.
+    try {
+      const handle = await open(versionsDir, 'r');
+      try { await handle.sync(); } finally { await handle.close(); }
+    } catch (err) {
+      warn(`${versionsDir}: ${errorText(err)}`);
+    }
+    sideCrash('after-main-prune-manifests');
+    await pruneIndexDirs(main, dir, kept, supersededBefore, result, warn);
+
+    if (result.removedVersions.length > 0 || result.removedDirs > 0) {
+      await clearFoldSkip(blobs, 'main-prune');
+      const remaining = versions.map((v) => v.version).filter((v) => !result.removedVersions.includes(v));
+      log(`side index: main prune: removed versions ${result.removedVersions.join(',') || 'none'} (${result.removedVersions.length}), ${result.removedDirs} index directories (${gb(result.freedBytes)} GB); kept ${remaining.join(',')} (published, prev, recent, latest, superseded < ${retentionMs / 3_600_000} h); ${Date.now() - started} ms`);
+    }
+  } catch (err) {
+    warn(`failed: ${errorText(err)}`);
+  }
+  return result;
+}
+
+/** Delete the `_indices` directories under `dir` that no remaining manifest
+ *  reads and that are older than `olderThan`. Nothing is deleted unless every
+ *  manifest parses and, for every kept version, the parsed directories are the
+ *  index segments Lance itself counts. */
+async function pruneIndexDirs(main: VectorStore, dir: string, kept: number[], olderThan: number, result: MainPruneResult, warn: (msg: string) => void): Promise<void> {
+  const leave = (why: string): void => {
+    result.skipped = why;
+    warn(`${why}; index directories left for the fold-in`);
+  };
+  const versionsDir = join(dir, '_versions');
+  const manifests = new Map<number, ManifestIndexes>();
+  for (const file of (await readdir(versionsDir)).filter((f) => f.endsWith('.manifest'))) {
+    try {
+      const parsed = readManifestIndexes(await readFile(join(versionsDir, file)));
+      if (v2ManifestName(parsed.version) !== file) throw new Error(`it holds version ${parsed.version}`);
+      manifests.set(parsed.version, parsed);
+    } catch (err) {
+      return leave(`manifest ${file} unreadable (${errorText(err)})`);
+    }
+  }
+  for (const version of kept) {
+    const t = await main.openTableAt(version);
+    try {
+      const counted: Record<string, number | undefined> = {};
+      for (const { name } of await t.listIndices()) counted[name] = (await t.indexStats(name))?.numIndices;
+      const parsed: Record<string, number> = {};
+      for (const { name } of manifests.get(version)?.indexes ?? []) parsed[name] = (parsed[name] ?? 0) + 1;
+      if (!isDeepStrictEqual(parsed, counted)) {
+        return leave(`version ${version}: its manifest reads ${JSON.stringify(parsed)} but Lance counts ${JSON.stringify(counted)}`);
+      }
+    } finally {
+      t.close();
+    }
+  }
+  const used = new Set([...manifests.values()].flatMap((p) => p.indexes.map((i) => i.uuid)));
+  const root = join(dir, '_indices');
+  if (!existsSync(root)) return;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || used.has(entry.name)) continue;
+    const path = join(root, entry.name);
+    try {
+      if (!((await stat(path)).mtimeMs < olderThan)) continue; // may belong to a write in flight
+      let bytes = 0;
+      for (const name of await readdir(path, { recursive: true })) {
+        const s = await stat(join(path, name));
+        if (s.isFile()) bytes += s.size;
+      }
+      await rm(path, { recursive: true, force: true });
+      result.removedDirs++;
+      result.freedBytes += bytes;
+    } catch (err) {
+      warn(`${path}: ${errorText(err)}`);
+    }
+  }
 }
