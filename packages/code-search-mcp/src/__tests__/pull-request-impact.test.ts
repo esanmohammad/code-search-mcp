@@ -76,6 +76,7 @@ const BASE = {
   'src/hub.ts': fn('hub'),
   'src/send.ts': fn('send', "auth = 'none'"),
   'src/fan.ts': `${fn('fan')}\n${fn('zap')}`,
+  'src/items.ts': fn('itemsList'),
   'config.yaml': 'topic: ledger.closed\n',
   'docs/notes.md': 'notes\n',
   'package-lock.json': '{}\n',
@@ -124,6 +125,11 @@ const LEDGER = graphOf({
   'src/fan.ts': ['fan', 'zap'],
   'src/fanners.ts': FANS,
   'src/late.ts': ['late'],
+  'src/items.ts': ['itemsList'],
+  'src/client.ts': ['apiClient'],
+  'src/app.ts': ['App'],
+  'src/edit.ts': [],
+  'src/lone.ts': [],
   'config.yaml': [],
 }, [
   link('src/report.ts::build', 'src/money.ts::round', 'calls'),
@@ -134,6 +140,15 @@ const LEDGER = graphOf({
   // Stored after the 1,100 edges into fan(): last in the store's order.
   ...FANS.map((f) => link(`src/fanners.ts::${f}`, 'src/fan.ts::fan', 'calls')),
   link('src/late.ts::late', 'src/fan.ts::zap', 'calls'),
+  // Importers of itemsList: a file's `uses` edge mostly says again what another of its edges says.
+  link('src/client.ts', 'src/items.ts::itemsList', 'uses'),
+  link('src/client.ts::apiClient', 'src/items.ts::itemsList', 'type-ref'),
+  link('src/app.ts', 'src/items.ts', 'imports'),
+  link('src/app.ts::App', 'src/items.ts::itemsList', 'type-ref'),
+  link('src/app.ts', 'src/items.ts::itemsList', 'uses'),
+  link('src/edit.ts', 'src/items.ts', 'imports'),
+  link('src/edit.ts', 'src/items.ts::itemsList', 'uses'),
+  link('src/lone.ts', 'src/items.ts::itemsList', 'uses'),
   ...DESKS.map((d, i) => link(`src/desk.ts::${d}`, `${LIMITS_FILE}::${RULES[i % RULES.length]}`, 'calls')),
   ...KIOSKS.map((k, i) => link(`src/kiosk.ts::${k}`, `src/desk.ts::${DESKS[i]}`, 'calls')),
 ]);
@@ -208,6 +223,7 @@ before(async () => {
   commit('longHead', 'base', 'long', { 'src/money.ts': BASE['src/money.ts'].replace('round(v: number)', `round(${LONG})`) });
   commit('renameHead', 'base', 'rename', { 'src/money.ts': null, 'src/cash.ts': BASE['src/money.ts'] });
   commit('limitsHead', 'base', 'limits', { [LIMITS_FILE]: RULES.map((r) => fn(r, 'v: number, tier: string')).join('') });
+  commit('usesHead', 'base', 'uses', { 'src/items.ts': null });
   commit('mainNext', 'base', 'main', { 'main.txt': 'next\n' });
   git(clone, 'checkout', '-q', '-B', 'merged', at.mainNext);
   git(clone, 'merge', '-q', '--no-ff', '-m', 'merge', at.head);
@@ -285,6 +301,7 @@ beforeEach(() => {
         pull(20, 'base', 'head', { headRepository: 'acme/Ledger-API-old', isCrossRepository: false }),
         pull(21, 'base', 'fanHead'),
         pull(22, 'base', 'limitsHead'),
+        pull(23, 'base', 'usesHead'),
       ],
     }],
     ['acme/bare', { commits: [], refs: {}, git: clone, pulls: [pull(1, 'base', 'head')] }],
@@ -376,6 +393,23 @@ describe('the answer', () => {
     assert.match(concise, /^1 src\/desk\.ts::desk00 -> maxLoans \(calls\)$/m);
     assert.match(concise, /^2 src\/kiosk\.ts::kioskLend -> desk00 \(calls\)$/m);
     assert.ok(tok4(concise) <= 0.4 * tok4(detailed), `${tok4(concise)} of ${tok4(detailed)}`);
+  });
+
+  it('concise leaves out a uses edge that repeats a listed import or reference of its file', async () => {
+    const detailed = await ok({ number: 23 });
+    const concise = await ok({ number: 23, response_format: 'concise' });
+    for (const source of ['client', 'app', 'edit', 'lone']) assert.ok(detailed.includes(`- \`ledger-api::src/${source}.ts\` → \`ledger-api::src/items.ts::itemsList\` (uses) [removed]`), detailed);
+    assert.match(detailed, /\(showing 1 symbols, 8 edges\)$/m);
+    assert.match(detailed, /^truncated: no$/m);
+    assert.deepEqual(concise.split('\n').filter((l) => /^1 /.test(l)).sort(), [
+      '1 src/app.ts -> src/items.ts (imports)',
+      '1 src/app.ts::App -> itemsList (type-ref)',
+      '1 src/client.ts::apiClient -> itemsList (type-ref)',
+      '1 src/edit.ts -> src/items.ts (imports)',
+      '1 src/lone.ts -> itemsList (uses)',
+    ]);
+    assert.match(concise, /\(showing 1 symbols, 5 edges\)$/m);
+    assert.equal(lineOf(concise, 'truncated:'), 'truncated: yes, 3 uses edges not listed, each repeating a listed import or reference from the same file (response_format "detailed" lists them)');
   });
 
   it('branch mode: the refs name the answer, with no pull request line', async () => {

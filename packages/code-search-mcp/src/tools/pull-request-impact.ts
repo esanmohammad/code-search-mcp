@@ -341,6 +341,23 @@ function ordered(graph: Graph, edges: GraphEdge[]): GraphEdge[] {
   return [...edges].sort((a, b) => rank(a) - rank(b));
 }
 
+/** The listed `uses` edges of a file that another listed edge of the hop already
+ *  says: a reference from that file to the same target, or its import of the target's file. */
+function repeatedUses(graph: Graph, limit: number): Set<GraphEdge> {
+  const out = new Set<GraphEdge>();
+  for (const h of graph.hops) {
+    const listed = ordered(graph, h.edges).slice(0, limit);
+    for (const e of listed) {
+      if (e.type !== 'uses' || e.source.split('::').length !== 2) continue;
+      const targetFile = e.target.split('::').slice(0, 2).join('::');
+      const says = (o: GraphEdge): boolean => (o.target === e.target && (o.source === e.source || o.source.startsWith(`${e.source}::`)))
+        || (o.type === 'imports' && o.source === e.source && o.target === targetFile);
+      if (listed.some((o) => o.type !== 'uses' && says(o))) out.add(e);
+    }
+  }
+  return out;
+}
+
 // -------------------------------------------------------------- freshness --
 
 interface Freshness {
@@ -435,6 +452,8 @@ interface Page {
   fork: boolean;
   /** The `truncated:` reasons, in order. */
   cuts: string[];
+  /** `uses` edges the concise answer does not list. */
+  repeated: Set<GraphEdge>;
   link: LinkLines;
 }
 
@@ -538,6 +557,7 @@ function dependentSection(page: Page): string[] {
     if (!concise) lines.push(`### Hop ${h.hop} (${n(h.total)}${atLeast(h.truncated)})`);
     for (const e of ordered(graph, h.edges).slice(0, limit)) {
       if (concise) {
+        if (page.repeated.has(e)) continue;
         const arrow = SYMMETRIC_EDGE_TYPES.has(e.type ?? '') ? '<->' : '->';
         // A source in the pull request's own repo goes without the repo prefix.
         const source = e.source.startsWith(`${page.folder}::`) ? e.source.slice(page.folder.length + 2) : e.source;
@@ -584,6 +604,7 @@ function cutReasons(page: Page): string[] {
   if (!graph) return reasons;
   add(graph.endpoints.length - PR_IMPACT_LIMITS.endpointsListed, `endpoints not shown (list limit ${PR_IMPACT_LIMITS.endpointsListed})`);
   add(graph.hops.reduce((sum, h) => sum + h.total - Math.min(h.edges.length, limit), 0), `dependent edges not shown (limit ${limit} per hop; pass limit up to 100)`);
+  add(page.repeated.size, 'uses edges not listed, each repeating a listed import or reference from the same file (response_format "detailed" lists them)');
   if (graph.budget.exhausted) reasons.push(`dependents stopped before hop ${graph.hops.length + 1} (traversal budget 50,000 nodes or 1 s; lower depth)`);
   return reasons;
 }
@@ -647,6 +668,7 @@ async function impact(args: Record<string, unknown>, ctx: ServerContext, signal:
     locked: !!pr && lockdownApplies(visibility!, pr.authorAssociation, pr.author?.login),
     fork: !!pr && isFork(pr),
     cuts: [],
+    repeated: new Set(),
     link: () => '',
   };
   if (graph && !page.concise) {
@@ -660,6 +682,7 @@ async function impact(args: Record<string, unknown>, ctx: ServerContext, signal:
     page.link = (...keys) => links(...keys).split('\n').filter((u) => u !== '' && !seen.has(u) && !!seen.add(u)).map((u) => `\n${u}`).join('');
   }
 
+  if (graph && page.concise) page.repeated = repeatedUses(graph, page.limit);
   page.cuts = cutReasons(page);
   const body = [
     ...pullLines(page),
@@ -676,7 +699,7 @@ async function impact(args: Record<string, unknown>, ctx: ServerContext, signal:
   for (const e of hops.flatMap((h) => h.edges)) perRepo.set(repoOf(e.source), (perRepo.get(repoOf(e.source)) ?? 0) + 1);
   const total = hops.reduce((sum, h) => sum + h.total, 0);
   const counted = hops.some((h) => h.truncated);
-  const shownEdges = hops.reduce((sum, h) => sum + Math.min(h.edges.length, page.limit), 0);
+  const shownEdges = hops.reduce((sum, h) => sum + Math.min(h.edges.length, page.limit), 0) - page.repeated.size;
   const date = fresh.commit ? await commitDateAt(repo.path, fresh.commit) : null;
   const head = header({
     title,
