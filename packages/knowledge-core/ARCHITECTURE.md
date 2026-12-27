@@ -1273,9 +1273,9 @@ publish, and after each publish. With R =
 `main`, `prev`, `restored` and `recent` versions (a `recent` entry's window plus
 R), and any version superseded less than R ago. It deletes the manifest files of
 the others, then the `_indices` directories that no remaining manifest's index
-section names (`lance-manifest.ts`), and only when every manifest parses and,
-for every kept version, the parsed segments are those Lance's `indexStats`
-counts. It writes nothing to the table and needs no window or disk budget. The
+section names (`lance-manifest.ts`), and only when every manifest parses, for
+every kept version the parsed segments are those Lance's `indexStats` counts,
+and every parsed uuid names a directory with files. It writes nothing to the table and needs no window or disk budget. The
 data files of the removed versions go at the next fold-in (`deleteUnverified`).
 A remote store, or a table without V2 manifest names, is skipped.
 

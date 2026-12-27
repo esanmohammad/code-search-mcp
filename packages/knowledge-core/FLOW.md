@@ -661,7 +661,8 @@ pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every r
         and versions superseded < R (CODE_SEARCH_LANCE_RETENTION_HOURS)
   ├─ delete the manifest files of the other versions; fsync _versions
   └─ delete the _indices directories no remaining manifest's index section names, only when
-     every manifest parses and every kept version's segments match Lance's indexStats
+     every manifest parses, every kept version's segments match Lance's indexStats,
+     and every parsed uuid names a directory with files
   (their data files go at the next fold-in)
 ```
 

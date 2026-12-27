@@ -274,8 +274,9 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
 
 /** Delete the `_indices` directories under `dir` that no remaining manifest
  *  reads and that are older than `olderThan`. Nothing is deleted unless every
- *  manifest parses and, for every kept version, the parsed directories are the
- *  index segments Lance itself counts. */
+ *  manifest parses, for every kept version the parsed directories are the index
+ *  segments Lance itself counts, and every parsed uuid names a directory with
+ *  files (the counts alone don't check the uuids). */
 async function pruneIndexDirs(main: VectorStore, dir: string, kept: number[], olderThan: number, result: MainPruneResult, warn: (msg: string) => void): Promise<void> {
   const leave = (why: string): void => {
     result.skipped = why;
@@ -309,6 +310,14 @@ async function pruneIndexDirs(main: VectorStore, dir: string, kept: number[], ol
   const used = new Set([...manifests.values()].flatMap((p) => p.indexes.map((i) => i.uuid)));
   const root = join(dir, '_indices');
   if (!existsSync(root)) return;
+  for (const [version, parsed] of manifests) {
+    for (const { uuid } of parsed.indexes) {
+      // A missing path or a plain file counts as empty.
+      if ((await readdir(join(root, uuid)).catch(() => [])).length === 0) {
+        return leave(`version ${version}: its manifest reads index ${uuid}, which has no files under _indices`);
+      }
+    }
+  }
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || used.has(entry.name)) continue;
     const path = join(root, entry.name);

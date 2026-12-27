@@ -230,6 +230,20 @@ describe('side index: the set-based prune of main', () => {
     assert.deepEqual(dirsOf(c.table), dirs);
   });
 
+  it('U2: a parsed uuid without a filled directory, counts unchanged: a WARN naming both, no directory deleted', async () => {
+    const c = await copy();
+    const latest = versions.at(-1)!.version;
+    const dirs = dirsOf(c.table);
+    const logs: string[] = [];
+    const altered = (uuid: string): string => (uuid.startsWith('0') ? '1' : '0') + uuid.slice(1);
+    setManifestParseHook((p) => ({ ...p, indexes: p.indexes.map((i) => ({ ...i, uuid: altered(i.uuid) })) }));
+    try {
+      await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(latest), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    } finally { setManifestParseHook(null); }
+    assert.deepEqual(dirsOf(c.table), dirs);
+    assert.ok(logs.some((l) => new RegExp(`^WARN side index: main prune: version ${latest}: .*[0-9a-f]{8}-[0-9a-f-]{27}`).test(l)), logs.join('\n'));
+  });
+
   it('U2: an unreferenced directory newer than the retention window is kept', async () => {
     const c = await copy();
     const dir = join(c.table, '_indices', '00000000-0000-4000-8000-000000000000');
