@@ -487,7 +487,7 @@ In knowledge-core:
   the side reaches `CODE_SEARCH_SIDE_MAX_ROWS` rows (default 10,000; with
   `CODE_SEARCH_FOLD_SIZE_TRIGGER=0` only inside the window). Retrains and
   `nprobes` recalibration run only inside `CODE_SEARCH_FOLD_HEAVY_WINDOW`
-  (default: the fold window). A fold-in or main prune starts only when the
+  (default: the fold window). A fold-in starts only when the
   filesystem has free space for it (`CODE_SEARCH_FOLD_DISK_FACTOR` copies of
   the live index, default 2, plus 10%); otherwise it is skipped and recorded
   (`lastSkip`), and readers keep serving main + side.
@@ -500,7 +500,7 @@ In this package:
 
 - **Fold-in scheduling.** `startFreshness` passes
   `sideIndexFoldDue(project, config)` to the `IndexScheduler` as `foldDue`, so
-  a run starts when a fold-in or a main prune is due, or no manifest exists
+  a run starts when a fold-in is due, or no manifest exists
   yet, even if no clone changed (§3.6).
 - **Status.** `GET /admin/api/status` (only that route) adds a `sideIndex`
   block from `sideIndexStatus`: manifest generation, side and main row counts,

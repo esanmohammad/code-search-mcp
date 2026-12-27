@@ -589,13 +589,13 @@ runSideIndex:                                         ← src/side-index/side-ru
   │             versions, delete a leftover side_manifest.json.tmp
   │
   ├─ decision = decideFold(g, now)                    ← §14
-  │     fold due → pruneMainWhenDue; disk budget ok?
+  │     fold due → pruneUnpinnedMain; disk budget ok?
   │       no  → record side_fold_skip.json, carry on as a plain side run
   │       yes → startFoldAttempt (side_fold_attempt.json) → foldSideIntoMain
   │
   ├─ scope = repos whose indexed sha ≠ g.commits[repo], or in embed_pending.repos,
   │          or not in g.commits, plus g.commits repos buildKB removed
-  │     empty scope and no fold-in → "nothing to publish" (pay main's prune debt,
+  │     empty scope and no fold-in → "nothing to publish" (pruneUnpinnedMain,
   │     clear released quarantines) and return
   │
   ├─ applySideDiff(scope)
@@ -624,7 +624,7 @@ runSideIndex:                                         ← src/side-index/side-ru
   │     fold-in: write vector_index.json, delete side_fold_attempt.json and the fold skip
   │     record the embedding space on the repos written
   │
-  └─ prune old versions: side always; main only when no fold-in ran and its debt is due
+  └─ prune old versions: an optimize of the side; pruneUnpinnedMain on main
      log "side index: published generation N …"
 ```
 
@@ -645,20 +645,24 @@ foldSideIntoMain({ main, side, g, heavy, retrainBackoff, calibration? }):   ← 
   ├─ 3. maintainVectorIndex(main, …, { allowRetrain: heavy && !retrainBackoff,
   │                                    allowCalibration: heavy, sideIndex: true,
   │                                    cleanupOlderThan: foldPruneCutoff(g, …) })
-  │       one optimize: folds every index, compacts, prunes versions older than the cutoff;
+  │       one optimize: folds every index, compacts, prunes versions older than the cutoff
+  │       and files no manifest names (deleteUnverified);
   │       a due retrain / calibration outside the heavy window is deferred
   │       (retrainDeferredSince / calibrationDeferredSince in the record);
   │       the record stays in memory until the fold-in is published
   └─ 4. delete every row of the side table (a new, empty version)
 
-disk budget (before the fold-in, and before a main prune):   ← disk-budget.ts
+disk budget (before the fold-in):                             ← disk-budget.ts
   need = (CODE_SEARCH_FOLD_DISK_FACTOR (2) × live index bytes + small-fragment bytes) × 1.1
   free = statfs of main's directory;  free < need → skip, log a warning once per episode
-  a main prune needs one index copy instead of FOLD_DISK_FACTOR
 
-after the publish: manifest.mainPruneAfter = publish time + 1 h + measured duration;
-the first later run inside the window with the disk budget prunes main's pre-fold
-versions (pruneMainWhenDue) and removes the debt fields.
+pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every run; writes nothing)
+  keep  the latest, main, prev.main, restored.main, recent[].main (their window + R),
+        and versions superseded < R (CODE_SEARCH_LANCE_RETENTION_HOURS)
+  ├─ delete the manifest files of the other versions; fsync _versions
+  └─ delete the _indices directories no remaining manifest's index section names, only when
+     every manifest parses and every kept version's segments match Lance's indexStats
+  (their data files go at the next fold-in)
 ```
 
 ## 15. Search host — a request and a swap

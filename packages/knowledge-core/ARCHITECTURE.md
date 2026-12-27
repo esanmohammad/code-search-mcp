@@ -433,7 +433,7 @@ API (`VectorStorePort` plus the write-path extras):
 | `ensureVectorIndex({ minRows, retrain })` | build the IVF vector index when absent (≥ `minRows`), or retrain it in place |
 | `vectorIndexState()` | row count + the vector index's indexed / unindexed rows |
 | `hasUnindexedRows()` | whether any index has appended rows it has not folded in |
-| `optimizeIndexes({ cleanupOlderThan? })` | fold appended rows into every index, compact, prune old versions |
+| `optimizeIndexes({ cleanupOlderThan?, deleteUnverified? })` | fold appended rows into every index, compact, prune old versions |
 | `setCalibratedNprobes(n)` | the probe count readers use (see probes per query below) |
 
 `getChunksByEntity`, `searchByEntityName`, `searchByEntitySubstring`,
@@ -1148,8 +1148,7 @@ table (`main`, `side`: version and Lance's commit time, plus live and deleted ro
 counts for main), a `generation` (+1 per publish, the readers' fingerprint),
 `foldEpoch` and `lastFoldAt`, the per-repo `commits` the rows were built from, a
 copy of the `vector_index.json` record, `blocked` chunk ids per repo, the
-versions of the manifests it replaced (`prev`, `recent`), prune-debt fields
-(`mainPruneAfter`, `mainPruneVersion`, `mainPruneVersionTime`), `quarantine`, and
+versions of the manifests it replaced (`prev`, `recent`), `quarantine`, and
 `restored`. A reader opens `chunks` and `chunks_side` at exactly the pinned
 versions; versions written after the manifest (a run in progress, or one that
 crashed) are never read. The manifest is written atomically (temp file, fsync,
@@ -1223,8 +1222,8 @@ vector-index record.
 7. **Publish.** Write the manifest, bump `index_generation`, set
    `embed_pending.json` to `{ all: true }` and clear `deleted_files.json` (so an
    older image's first run does a full diff pass), record the embedding space on
-   the repos written, then prune old table versions: always the side, and main
-   when no fold-in ran and its prune debt is due.
+   the repos written, then prune old table versions: an optimize of the side,
+   and `pruneUnpinnedMain` on main.
 
 Version cleanup keeps every version a reader can still hold: those of the
 published manifest, of `prev`, and of `recent` for 1 h plus the measured duration
@@ -1261,20 +1260,29 @@ Disk budget: an optimize writes a full copy of every index and rewrites the
 small fragments before its prune frees anything. A fold-in starts only when free
 space on main's filesystem is at least
 `(CODE_SEARCH_FOLD_DISK_FACTOR (default 2) × index bytes + small-fragment bytes) × 1.1`;
-a main prune needs one copy instead of two. Short of it, the step is skipped,
+short of it, the fold-in is skipped,
 recorded in `side_fold_skip.json`, and logged as a warning once per episode: the
 side keeps growing and readers keep serving main plus side, which is correct,
 only slower. Not measurable (a remote store, no table): the step runs.
 
-After a fold-in, main's pre-fold versions stay protected for 1 h plus the
-measured duration (`mainPruneAfter`). The first run in the fold window past that
-time prunes main (a full optimize, within the disk budget) and clears the debt.
+Outside the fold-in, main is never optimized just to prune it: an optimize
+writes a new copy of every index. Every run instead calls `pruneUnpinnedMain`
+(`rollback.ts`): before the fold-in's disk budget, in a run with nothing to
+publish, and after each publish. With R =
+`CODE_SEARCH_LANCE_RETENTION_HOURS`, it keeps the latest version, the manifest's
+`main`, `prev`, `restored` and `recent` versions (a `recent` entry's window plus
+R), and any version superseded less than R ago. It deletes the manifest files of
+the others, then the `_indices` directories that no remaining manifest's index
+section names (`lance-manifest.ts`), and only when every manifest parses and,
+for every kept version, the parsed segments are those Lance's `indexStats`
+counts. It writes nothing to the table and needs no window or disk budget. The
+data files of the removed versions go at the next fold-in (`deleteUnverified`).
+A remote store, or a table without V2 manifest names, is skipped.
 
 ### 22.5 Scheduler and status (`triggers.ts`, `quarantine.ts`)
 
 `sideIndexFoldDue(project)` tells a scheduler to start a run even when nothing
-changed: a fold-in is due, main's prune debt is payable, or the flag is on and
-no manifest exists yet. `sideIndexStatus(project)` returns the block an admin
+changed: a fold-in is due, or the flag is on and no manifest exists yet. `sideIndexStatus(project)` returns the block an admin
 status endpoint shows: generation, fold epoch, row counts, windows and whether
 now is inside them, the next window, why a fold-in is due, deferred retrain and
 calibration, the last disk skip, and the quarantined repos with how long each
@@ -1364,7 +1372,7 @@ packages/knowledge-core/
     ├── search-host/                       ← protocol, client, server (§21)
     ├── side-index/                        ← manifest, side-run, fold-in, triggers, window,
     │                                         quarantine, rollback, verify, snapshot, merging-executor,
-    │                                         bm25-merge, disk-budget, digest (§22)
+    │                                         bm25-merge, disk-budget, digest, lance-manifest (§22)
     │
     └── __tests__/                         ← node:test suites (see §25)
 ```
