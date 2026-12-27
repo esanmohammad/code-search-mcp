@@ -539,6 +539,28 @@ describe('side index: a run prunes main to what is published', () => {
     }));
   });
 
+  it('I6: the bootstrap publish prunes nothing (a reader may still hold the version from before the run); the next publish does', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      await withEnv({ CODE_SEARCH_SIDE_INDEX: undefined, CODE_SEARCH_LANCE_RETENTION_HOURS: undefined }, async () => {
+        f.repo('r0', { 'src/a.ts': fn('alpha') });
+        f.repo('r1', { 'src/k.ts': fn('untouched') });
+        await f.index();
+        await change(f, 'r0', 'src/a.ts', 'alphaTwo');
+      });
+      const [versions, dirs] = [await mainVersions(f), dirsOf(mainDir(f))];
+      await change(f, 'r0', 'src/a.ts', 'alphaThree');
+      assert.equal((await manifestOf(f)).prev, null, 'the run bootstrapped the side index');
+      const after = await mainVersions(f);
+      assert.deepEqual(after.filter((v) => versions.includes(v)), versions, 'every earlier version stays');
+      const left = dirsOf(mainDir(f));
+      assert.deepEqual(dirs.filter((d) => !left.includes(d)), [], 'every index directory stays');
+      assert.ok(!removedLine(f), f.log().join('\n'));
+
+      await change(f, 'r0', 'src/a.ts', 'alphaFour');
+      assert.deepEqual(await mainVersions(f), pinnedMain(await manifestOf(f)));
+    }));
+  });
+
   it('I2: a manifest with the old debt fields: they are ignored and dropped, and the prune runs', async (t) => {
     await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
       const { g2, g3 } = await foldIn(f);

@@ -624,7 +624,7 @@ runSideIndex:                                         ← src/side-index/side-ru
   │     fold-in: write vector_index.json, delete side_fold_attempt.json and the fold skip
   │     record the embedding space on the repos written
   │
-  └─ prune old versions: an optimize of the side; pruneUnpinnedMain on main
+  └─ prune old versions: an optimize of the side; pruneUnpinnedMain on main (not after the bootstrap)
      log "side index: published generation N …"
 ```
 
@@ -655,7 +655,7 @@ disk budget (before the fold-in):                             ← disk-budget.ts
   need = (CODE_SEARCH_FOLD_DISK_FACTOR (2) × live index bytes + small-fragment bytes) × 1.1
   free = statfs of main's directory;  free < need → skip, log a warning once per episode
 
-pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every run; writes nothing)
+pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every run but the bootstrap; writes nothing)
   keep  the latest, main, prev.main, restored.main, recent[].main (their window + R),
         and versions superseded < R (CODE_SEARCH_LANCE_RETENTION_HOURS)
   ├─ delete the manifest files of the other versions; fsync _versions (on failure, stop here)

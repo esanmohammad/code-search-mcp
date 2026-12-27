@@ -1223,7 +1223,7 @@ vector-index record.
    `embed_pending.json` to `{ all: true }` and clear `deleted_files.json` (so an
    older image's first run does a full diff pass), record the embedding space on
    the repos written, then prune old table versions: an optimize of the side,
-   and `pruneUnpinnedMain` on main.
+   and `pruneUnpinnedMain` on main (not after the first publish).
 
 Version cleanup keeps every version a reader can still hold: those of the
 published manifest, of `prev`, and of `recent` for 1 h plus the measured duration
@@ -1268,18 +1268,19 @@ only slower. Not measurable (a remote store, no table): the step runs.
 Outside the fold-in, main is never optimized just to prune it: an optimize
 writes a new copy of every index. Every run instead calls `pruneUnpinnedMain`
 (`rollback.ts`): before the fold-in's disk budget, in a run with nothing to
-publish, and after each publish. With R =
-`CODE_SEARCH_LANCE_RETENTION_HOURS`, it keeps the latest version, the manifest's
-`main`, `prev`, `restored` and `recent` versions (a `recent` entry's window plus
-R), and any version superseded less than R ago. It deletes the manifest files of
-the others, then the `_indices` directories that no remaining manifest's index
-section names (`lance-manifest.ts`), and only when every manifest parses, for
-every kept version the parsed segments are those Lance's `indexStats` counts,
-and every parsed uuid names a directory with files. If `_versions` can't be
-synced after the deletes, no directory is deleted. It writes nothing to the table and needs no window or disk budget. The
-data files of the removed versions are removed by LanceDB's normal cleanup once
-they are older than 7 days.
-A remote store, or a table without V2 manifest names, is skipped.
+publish, and after each publish but the first (readers may still hold the
+version from before that run). With R = `CODE_SEARCH_LANCE_RETENTION_HOURS`, it
+keeps the latest version, the manifest's `main`, `prev`, `restored` and `recent`
+versions (a `recent` entry's window plus R), and any version superseded less than
+R ago. It deletes the manifest files of the others, then the `_indices`
+directories that no remaining manifest's index section names
+(`lance-manifest.ts`), and only when every manifest parses, for every kept
+version the parsed segments are those Lance's `indexStats` counts, and every
+parsed uuid names a directory with files. If `_versions` can't be synced after
+the deletes, no directory is deleted. It writes nothing to the table and needs no
+window or disk budget. The data files of the removed versions are removed by
+LanceDB's normal cleanup once they are older than 7 days. A remote store, or a
+table without V2 manifest names, is skipped.
 
 ### 22.5 Scheduler and status (`triggers.ts`, `quarantine.ts`)
 

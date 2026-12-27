@@ -303,9 +303,11 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
   // Prune only now, with a cutoff taken before the prune starts, 1 h and
   // the writes' duration older than the previous manifest's versions. Main is
   // not optimized for this (that writes a copy of every index): its versions
-  // that no published manifest needs are deleted by hand.
+  // that no published manifest needs are deleted by hand. Not after the first
+  // publish: it has no `prev`, and readers may still hold the version from
+  // before the run.
   await pruneVersions([side], published, Date.now() - writesStarted, log);
-  await pruneUnpinnedMain(main, published, blobs, log);
+  if (!bootstrap) await pruneUnpinnedMain(main, published, blobs, log);
   log(`side index: published generation ${published.generation}: main v${published.main.version} (${published.main.rows} rows, ${published.main.deletedRows} deleted since the last fold-in), side v${published.side.version} (${published.side.rows} rows); ${diff.added} rows added (${diff.reused} reused by content, ${diff.blockedCount} blocked), ${diff.deadMainRows} main rows and ${diff.deadSideRows} side rows deleted`);
   return statsOf(ctx, started, published.vectorIndex, diff.embedder.name, diff.embedder.dimensions);
 }
