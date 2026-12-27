@@ -212,6 +212,8 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
   try {
     const dir = main.datasetDir();
     if (!dir) return skip('not a local table (versions are pruned by the fold-in only)');
+    const tags = join(dir, '_refs', 'tags');
+    if (existsSync(tags) && (await readdir(tags)).length > 0) return skip('the table has tags, which the prune does not handle');
     const table = main.rawTable();
     if (!(await table.usesV2ManifestPaths())) return skip('the table does not use V2 manifest paths');
 

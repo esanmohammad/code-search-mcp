@@ -261,6 +261,19 @@ describe('side index: the set-based prune of main', () => {
     assert.ok(logs.some((l) => new RegExp(`^WARN side index: main prune: version ${latest}: .*[0-9a-f]{8}-[0-9a-f-]{27}`).test(l)), logs.join('\n'));
   });
 
+  it('U2: a table with tags is skipped, logged once, nothing deleted', async () => {
+    const c = await copy();
+    await (await c.store.rawTable().tags()).create('pin', versions[4].version);
+    const [manifests, dirs] = [manifestsOf(c.table), dirsOf(c.table)];
+    const logs: string[] = [];
+    await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, async () => {
+      for (let i = 0; i < 2; i++) assert.ok((await pruneUnpinnedMain(c.store, manifestPinning(versions.at(-1)!.version), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H))).skipped);
+    });
+    assert.deepEqual(logs, ['side index: main prune skipped: the table has tags, which the prune does not handle']);
+    assert.deepEqual(manifestsOf(c.table), manifests);
+    assert.deepEqual(dirsOf(c.table), dirs);
+  });
+
   it('U2: an unreferenced directory newer than the retention window is kept', async () => {
     const c = await copy();
     const dir = join(c.table, '_indices', '00000000-0000-4000-8000-000000000000');
