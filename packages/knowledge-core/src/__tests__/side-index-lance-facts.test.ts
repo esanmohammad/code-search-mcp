@@ -9,7 +9,8 @@
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CodeChunk } from '../types.js';
 import type { SideManifest } from '../side-index/manifest.js';
 import { pruneVersions } from '../side-index/rollback.js';
@@ -238,5 +239,83 @@ describe('side index: LanceDB facts', () => {
       }
     }
     main.close(); side.close(); ref.close();
+  });
+
+  const tableDir = (name: string): string => join(root, `${name}.lance`);
+  const indexDirs = (name: string): string[] => readdirSync(join(tableDir(name), '_indices')).sort();
+  const bytesUnder = (p: string): number => readdirSync(p, { withFileTypes: true })
+    .reduce((n, e) => n + (e.isDirectory() ? bytesUnder(join(p, e.name)) : statSync(join(p, e.name)).size), 0);
+  const versionNumbers = async (t: any): Promise<number[]> => (await t.listVersions()).map((v: any) => v.version as number);
+  const manifestPath = (name: string, version: number): string => join(tableDir(name), '_versions', `${(2n ** 64n - 1n) - BigInt(version)}.manifest`);
+
+  // What the set-based prune of main relies on (side-index/rollback.ts, pruneUnpinnedMain).
+
+  it('F1: optimize with nothing changed writes a new copy of every index; a pure delete still rewrites the FTS and scalar indexes', async () => {
+    const l = await lance();
+    const t = await db.createTable('f1', Array.from({ length: 5000 }, (_, i) => fixtureRow(rng, i)), { mode: 'overwrite' });
+    await buildTextAndScalarIndexes(t);
+    const nonVector = bytesUnder(join(tableDir('f1'), '_indices'));
+    await t.createIndex('vector', { config: l.Index.ivfFlat({ numPartitions: 8 }) });
+    const count = (await t.listIndices()).length;
+    let dirs = indexDirs('f1');
+    let bytes = bytesUnder(join(tableDir('f1'), '_indices'));
+
+    await t.optimize({ cleanupOlderThan: new Date(0) });
+    assert.equal(indexDirs('f1').filter((d) => !dirs.includes(d)).length, count, 'one new directory per index');
+    const doubled = bytesUnder(join(tableDir('f1'), '_indices'));
+    assert.ok(doubled > 1.8 * bytes && doubled < 2.2 * bytes, `index bytes ${bytes} -> ${doubled}: a full second copy`);
+
+    dirs = indexDirs('f1');
+    await t.delete(`id IN ('row-1','row-2')`);
+    await t.optimize({ cleanupOlderThan: new Date(0) });
+    assert.equal(indexDirs('f1').filter((d) => !dirs.includes(d)).length, count);
+    const added = bytesUnder(join(tableDir('f1'), '_indices')) - doubled;
+    assert.ok(added > 0.9 * nonVector, `after a delete of 2 rows, ${added} bytes added; the FTS and scalar indexes are ${nonVector}`);
+    t.close();
+  });
+
+  it('F2: a tagged version older than the cutoff makes optimize throw and prune nothing (so tags are never used)', async () => {
+    const t = await fixture('f2');
+    const tagged = await t.version();
+    const tags = await t.tags();
+    await tags.create('pin', tagged);
+    await t.delete(`id IN ('row-1')`);
+    await new Promise((r) => setTimeout(r, 1100));
+    const cutoff = new Date();
+    const versions = await versionNumbers(t);
+    const dirs = indexDirs('f2');
+    await assert.rejects(t.optimize({ cleanupOlderThan: cutoff }), /tagged version/);
+    assert.deepEqual(await versionNumbers(t), versions, 'no version written or removed');
+    assert.deepEqual(indexDirs('f2'), dirs, 'no index directory written');
+    await tags.delete('pin');
+    await t.optimize({ cleanupOlderThan: cutoff });
+    assert.ok(!(await versionNumbers(t)).includes(tagged), 'untagged, the same optimize prunes');
+    t.close();
+  });
+
+  it('F5: the data file of a hand-deleted version survives a cleanup, and deleteUnverified removes it once older than the cutoff', async () => {
+    const t = await fixture('f5');
+    const dataFiles = (): string[] => readdirSync(join(tableDir('f5'), 'data'));
+    const before = dataFiles();
+    await t.add(Array.from({ length: 100 }, (_, i) => fixtureRow(rng, 7000 + i)));
+    const added = await t.version();
+    const orphan = dataFiles().filter((f) => !before.includes(f));
+    assert.equal(orphan.length, 1);
+    // Every row of the new fragment deleted: the next version no longer reads its file.
+    await t.delete(`id IN (${Array.from({ length: 100 }, (_, i) => esc(`row-${7000 + i}`)).join(',')})`);
+    const kept = await t.version();
+    const want = (await allRows(t, SELECT)).map(rowDigest).sort();
+    unlinkSync(manifestPath('f5', added));
+    const file = join(tableDir('f5'), 'data', orphan[0]);
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    utimesSync(file, old, old);
+    const cutoff = new Date(Date.now() - 3_600_000);
+    await t.optimize({ cleanupOlderThan: cutoff });
+    assert.ok(existsSync(file), 'kept: no manifest names it, but it is younger than 7 days');
+    await t.optimize({ cleanupOlderThan: cutoff, deleteUnverified: true });
+    assert.ok(!existsSync(file), 'deleteUnverified removes it');
+    const o = await openTableAt(db, 'f5', kept);
+    assert.deepEqual((await allRows(o, SELECT)).map(rowDigest).sort(), want, 'the kept version reads the same');
+    o.close(); t.close();
   });
 });
