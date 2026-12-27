@@ -261,6 +261,20 @@ describe('side index: the set-based prune of main', () => {
     assert.ok(logs.some((l) => new RegExp(`^WARN side index: main prune: version ${latest}: .*[0-9a-f]{8}-[0-9a-f-]{27}`).test(l)), logs.join('\n'));
   });
 
+  it('U2: a manifest that reads one index directory twice, counts unchanged: a WARN, no directory deleted', async () => {
+    const c = await copy();
+    const latest = versions.at(-1)!.version;
+    const dirs = dirsOf(c.table);
+    const logs: string[] = [];
+    // Every segment parsed as the first one: the per-name counts and the first directory still check out.
+    setManifestParseHook((p) => ({ ...p, indexes: p.indexes.map((i) => ({ ...i, uuid: p.indexes[0].uuid })) }));
+    try {
+      await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: TINY }, () => pruneUnpinnedMain(c.store, manifestPinning(latest), blobsOf(), (l) => logs.push(l), new Date(Date.now() + H)));
+    } finally { setManifestParseHook(null); }
+    assert.deepEqual(dirsOf(c.table), dirs);
+    assert.ok(logs.some((l) => /^WARN side index: main prune: version \d+: its manifest reads index directory [0-9a-f-]{36} twice/.test(l)), logs.join('\n'));
+  });
+
   it('U2: a table with tags is skipped, logged once, nothing deleted', async () => {
     const c = await copy();
     await (await c.store.rawTable().tags()).create('pin', versions[4].version);

@@ -662,7 +662,7 @@ pruneUnpinnedMain(main, manifest):   ← rollback.ts, lance-manifest.ts (every r
   └─ delete the _indices directories no remaining manifest's index section names, only when
      every manifest parses, every kept version's segments match Lance's indexStats,
      and every parsed uuid names a directory with files
-  (their data files go with LanceDB's cleanup once older than 7 days)
+  (their data files go at a fold-in's optimize once older than 7 days)
 ```
 
 ## 15. Search host — a request and a swap

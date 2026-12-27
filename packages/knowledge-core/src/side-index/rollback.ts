@@ -197,8 +197,8 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 /** Delete the main versions no published manifest needs, by their manifest
  *  files, then the `_indices` directories no remaining manifest reads. An
  *  optimize would write a copy of every index to prune; this writes nothing to
- *  the table (LanceDB's cleanup removes the data files of the removed versions
- *  once they are older than 7 days).
+ *  the table (the fold-in's optimize removes the data files of the removed
+ *  versions once they are older than 7 days).
  *  Kept: the latest, `m`'s main, `prev`, `restored` and `recent` versions, and
  *  any superseded less than CODE_SEARCH_LANCE_RETENTION_HOURS ago. Needs the
  *  sole writer. Never throws (logs instead). */
@@ -264,7 +264,7 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
       } finally { await handle.close(); }
     } catch (err) {
       result.skipped = `${versionsDir} not synced: ${errorText(err)}`;
-      warn(`${result.skipped}; no index directory deleted`);
+      warn(`${result.skipped}; no index directory deleted (manifests already removed: ${result.removedVersions.join(', ') || 'none'})`);
       return result;
     }
     sideCrash('after-main-prune-manifests');
@@ -320,6 +320,12 @@ async function pruneIndexDirs(main: VectorStore, dir: string, kept: number[], ol
   const root = join(dir, '_indices');
   if (!existsSync(root)) return;
   for (const [version, parsed] of manifests) {
+    // Lance never lists one directory twice in a manifest: a repeat means the parse lost a segment.
+    const seen = new Set<string>();
+    for (const { uuid } of parsed.indexes) {
+      if (seen.has(uuid)) return leave(`version ${version}: its manifest reads index directory ${uuid} twice`);
+      seen.add(uuid);
+    }
     for (const { uuid } of parsed.indexes) {
       // A missing path or a plain file counts as empty.
       if ((await readdir(join(root, uuid)).catch(() => [])).length === 0) {

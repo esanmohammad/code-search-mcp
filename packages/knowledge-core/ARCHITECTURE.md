@@ -1279,7 +1279,7 @@ version the parsed segments are those Lance's `indexStats` counts, and every
 parsed uuid names a directory with files. If `_versions` can't be synced after
 the deletes, no directory is deleted. It writes nothing to the table and needs no
 window or disk budget. The data files of the removed versions are removed by
-LanceDB's normal cleanup once they are older than 7 days. A remote store, a
+the fold-in's optimize once they are older than 7 days. A remote store, a
 table without V2 manifest names, or a tagged table is skipped.
 
 ### 22.5 Scheduler and status (`triggers.ts`, `quarantine.ts`)
