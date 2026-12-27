@@ -234,6 +234,7 @@ describe('inventory store', () => {
         rules: [
           { line: 1, pattern: '/a/', owners: ['@acme/payments'], files: 1 },
           { line: 2, pattern: '/o/', owners: ['@other/payments'], files: 1 },
+          { line: 3, pattern: '/u/', owners: ['@payments'], files: 1 },
         ],
       },
       catalog: [{
@@ -255,6 +256,9 @@ describe('inventory store', () => {
       assert.deepEqual(found('other', 'namespace'), ['codeowners other', 'catalog other']);
       assert.deepEqual(found('acme'), ['codeowners acme', 'catalog acme']);
       assert.deepEqual(found('default'), ['catalog default']);
+      // A namespace stands for a team's org, never for a user's empty one.
+      const anyKind = store.ownedBy({ name: 'payments', qualifier: 'default', qualifierFrom: 'namespace' }).rows.map((r) => `${r.source} ${r.kind} ${r.qualifier}`);
+      assert.deepEqual(anyKind, ['codeowners group acme', 'codeowners group other', 'catalog group default']);
     } finally { store.close(); }
   });
 

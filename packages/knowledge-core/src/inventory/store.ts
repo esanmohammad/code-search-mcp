@@ -498,7 +498,7 @@ class SqliteInventoryStore implements InventoryStore {
       const qualifier = q.qualifier.toLowerCase();
       // A Backstage entity's namespace is `default` unless set, whatever the org of the CODEOWNERS team.
       if (q.qualifierFrom === 'org') where += " AND (qualifier = ? OR (source = 'catalog' AND qualifier = 'default'))";
-      else if (q.qualifierFrom === 'namespace' && qualifier === 'default') where += " AND (qualifier = ? OR source = 'codeowners')";
+      else if (q.qualifierFrom === 'namespace' && qualifier === 'default') where += " AND (qualifier = ? OR (source = 'codeowners' AND qualifier <> ''))";
       else where += ' AND qualifier = ?';
       params.push(qualifier);
     }
