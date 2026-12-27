@@ -15,7 +15,7 @@ import { configureLogger } from '../observability/logger.js';
 import type { ServerContext } from '../server.js';
 import { SEARCH_HISTORY_LIMITS, handleSearchHistoryTool, isGenerated, parsePickaxe } from '../tools/search-history.js';
 import { setUntrustedIdForTests } from '../tools/untrusted.js';
-import { BOT, DANA, KIM, NOW, SECRETS, commitAt, gitIn, makeHistoryRepo, markReady, type HistoryRepo } from './fixtures/history-repo.js';
+import { BOT, DANA, KIM, NOW, SECRETS, commitAt, gitIn, makeEmptyClone, makeHistoryRepo, markReady, type HistoryRepo } from './fixtures/history-repo.js';
 import { tmp } from './_harness.js';
 
 const ENV_KEYS = ['CODE_SEARCH_HISTORY_DAYS', 'CODE_SEARCH_FRESH_CLONES', 'CODE_SEARCH_SOURCES_DIR', 'CODE_SEARCH_FILE_TOOLS'];
@@ -170,6 +170,17 @@ describe('search_history diffs', () => {
       'delta: no commits in the window', '## alpha', '## beta');
     assert.ok(!spawned.some((a) => a.includes('/gamma')));
     has(await ok({ literal: 'nowhere at all' }), 'Found 0 matching files', 'alpha: no matches');
+  });
+
+  it('names an empty clone as empty, not as unmigrated, and runs no git on it', async () => {
+    makeEmptyClone(root, 'blank');
+    const spawned: string[] = [];
+    const spy: RunFn = (cmd, args, opts) => { spawned.push(args.join(' ')); return runNice(cmd, args, opts); };
+    const text = await ok({ literal: 'ceiling = 3', repos: ['alpha', 'blank'] }, spy);
+    assert.match(text, /\nWindow: since 2025-12-23 · [^\n]*blank: empty repository \(no commits\)/);
+    lacks(text, 'not migrated', 'missing:');
+    assert.ok(!spawned.some((a) => a.includes('blank')));
+    assert.match(logged.at(-1)!, /outcome=ok$/);
   });
 
   it('redacts subjects and hunks, and counts what it printed', async () => {

@@ -318,7 +318,9 @@ async function explain(args: Record<string, unknown>, ctx: ServerContext, signal
 
   const call = await openRepo(TOOL, ctx, args.repo as string, log, signal);
   if ('content' in call) return call;
-  if (await historyState(call.dir) !== 'ready') throw new Refused(`local history of ${call.where} is not migrated yet. Use get_line_history.`);
+  const state = await historyState(call.dir);
+  if (state === 'empty') throw new Refused(`${call.where} is an empty repository (no commits).`);
+  if (state !== 'ready') throw new Refused(`local history of ${call.where} is not migrated yet. Use get_line_history.`);
   const sha = (await readHead(call.dir))?.commit ?? '';
   if (!sha) throw new Refused(`${call.where} is an empty repository (no commits).`);
 

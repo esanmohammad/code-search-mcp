@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { delimiter, join, posix } from 'node:path';
-import { readHead } from '../fresh/clone-versions.js';
+import { emptyClone, readHead } from '../fresh/clone-versions.js';
 import { runNice, type RunFn } from '../git-exec.js';
 import type { ServerContext } from '../server.js';
 import { getComponentLogger } from '../observability/logger.js';
@@ -165,7 +165,10 @@ async function commitsTouching(
   // One at a time: the gate's queue is shorter than 20 repos.
   for (const folder of folders) {
     const dir = await realpath(join(root, folder)).catch(() => null);
-    if (!dir || await historyState(dir) !== 'ready') {
+    const state = dir ? await historyState(dir) : null;
+    // The Window line names it.
+    if (state === 'empty') continue;
+    if (!dir || state !== 'ready') {
       // Not indexed: the index's own missing line names it.
       if (indexed.has(folder)) missing.push(`${folder}: history not ready, so the paths filter could not read it`);
       continue;
@@ -238,10 +241,15 @@ async function searchMessages(args: Record<string, unknown>, ctx: ServerContext,
 
   const status = await commitIndexStatus();
   const scope = folders ?? await cloneFolders(root);
-  const pending = scope.filter((f) => !status?.indexed.has(f));
+  const unindexed = scope.filter((f) => !status?.indexed.has(f));
+  // An empty clone has nothing to index: it is not pending, and only a caller who named it is told.
+  const isEmpty = await Promise.all((folders ?? unindexed).map(async (f) => ({ f, empty: await emptyClone(join(root, f)) })));
+  const empty = new Set(isEmpty.filter((c) => c.empty).map((c) => c.f));
+  const pending = unindexed.filter((f) => !empty.has(f));
+  const repoCount = scope.length - empty.size;
   // A first build: an answer over all repos says nothing useful until half are in.
-  if (!status || (!folders && (scope.length - pending.length) * 2 < scope.length)) {
-    return { ...fail(`the commit index is still being built (${n(scope.length - pending.length)} of ${n(scope.length)} repos). Retry in a few minutes.`), folders };
+  if (!status || (!folders && (repoCount - pending.length) * 2 < repoCount)) {
+    return { ...fail(`the commit index is still being built (${n(repoCount - pending.length)} of ${n(repoCount)} repos). Retry in a few minutes.`), folders };
   }
   if (pending.length > 0) {
     const names = `${pending.slice(0, 10).join(', ')}${pending.length > 10 ? `, +${n(pending.length - 10)}` : ''}`;
@@ -305,7 +313,10 @@ async function searchMessages(args: Record<string, unknown>, ctx: ServerContext,
     missing,
   });
   const body = [
-    `Window: since ${day(range.start)} · Index: ${n(status.repos)} repos, ${n(status.commits)} commits, updated ${status.lastSyncAt ?? 'never'}`,
+    [
+      `Window: since ${day(range.start)} · Index: ${n(status.repos)} repos, ${n(status.commits)} commits, updated ${status.lastSyncAt ?? 'never'}`,
+      ...(folders ?? []).filter((f) => empty.has(f)).map((f) => `${oneLine(f)}: empty repository (no commits)`),
+    ].join(' · '),
     untrusted(answer, 'commit-subjects', block),
     total > 0 && rows.length === 0 ? `No commits on page ${page}: there are fewer matching commits.` : '',
     rows.length > 0 ? 'Next: get_diff with repo and commit for the full message and diff.' : '',
@@ -482,7 +493,12 @@ async function findDiffs(q: DiffQuery, slot: ConcurrencyGate, callEnds: number, 
   for (const folder of q.folders) {
     signal?.throwIfAborted();
     const dir = await realpath(join(q.root, folder)).catch(() => null);
-    if (!dir || await historyState(dir) !== 'ready') {
+    const state = dir ? await historyState(dir) : null;
+    if (state === 'empty') {
+      found.empty.push(`${folder}: empty repository (no commits)`);
+      continue;
+    }
+    if (!dir || state !== 'ready') {
       found.missing.push(`${folder}: history not migrated yet, so it was not searched`);
       continue;
     }

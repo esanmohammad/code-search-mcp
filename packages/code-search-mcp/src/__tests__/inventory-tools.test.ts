@@ -450,6 +450,8 @@ describe('inventory tools', () => {
     assert.match(await owners(), /Git authorship unavailable: history is off on this server\./);
     OWNER_HOOKS.historyState = async () => 'pending';
     assert.match(await owners(), /Git authorship unavailable: this repo's history is not migrated yet\./);
+    OWNER_HOOKS.historyState = async () => 'empty';
+    assert.match(await owners(), /Git authorship unavailable: empty repository, no commits\./);
 
     OWNER_HOOKS.historyState = async () => 'ready';
     process.env.CODE_SEARCH_HISTORY_DAYS = '90';

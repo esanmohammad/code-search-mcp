@@ -19,7 +19,7 @@ import { EXPLAIN_LIMITS, handleExplainHistoryTool, registerExplainHistoryTools }
 import { HISTORY_TOOL_LIMITS } from '../tools/history-tools.js';
 import { setUntrustedIdForTests } from '../tools/untrusted.js';
 import { startFakeGitHub, type FakeGitHub, type FakePull, type FakeRepo } from './_github-fake.js';
-import { DANA, NOW, SAM, SECRETS, commitAt, gitIn, markReady, type Author } from './fixtures/history-repo.js';
+import { DANA, NOW, SAM, SECRETS, commitAt, gitIn, markReady, type Author, makeEmptyClone } from './fixtures/history-repo.js';
 import { tmp } from './_harness.js';
 
 type Result = { content: Array<{ text: string }>; isError?: boolean };
@@ -212,6 +212,13 @@ describe('registration and arguments', () => {
     rmSync(join(dir, '.git', 'code-search-history.json'));
     await fails({ repo: 'pending', path: 'a.txt', startLine: 1, endLine: 1 }, 'local history of acme/pending is not migrated yet. Use get_line_history.');
     await fails({ repo: 'pending', symbol: 'total' }, /not migrated yet/);
+    assert.equal(fake.calls.length, 0);
+  });
+
+  it('refuses an empty clone as an empty repository', async () => {
+    makeEmptyClone(root, 'blank');
+    await fails({ repo: 'blank', path: 'a.txt', startLine: 1, endLine: 1 }, 'acme/blank is an empty repository (no commits).');
+    await fails({ repo: 'blank', symbol: 'total' }, 'acme/blank is an empty repository (no commits).');
     assert.equal(fake.calls.length, 0);
   });
 });

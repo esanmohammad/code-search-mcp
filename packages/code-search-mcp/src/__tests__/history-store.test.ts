@@ -778,6 +778,21 @@ describe('empty repos (no commit)', () => {
     assert.deepEqual(state().totals, { ready: 0, pending: 1, empty: 1 });
   });
 
+  it('historyState is empty for it, by its link or its version directory; pending for any other unmigrated clone', async () => {
+    await emptyRepo('catalogue');
+    await pendingClone('shelf-api');
+    const link = join(root, 'catalogue');
+    assert.equal(await historyState(link, ON), 'empty');
+    assert.equal(await historyState(realpathSync(link), ON), 'empty');
+    assert.equal(await historyState(link, {}), 'off');
+    assert.equal(await historyState(join(root, 'shelf-api'), ON), 'pending');
+    assert.equal(await historyState(realpathSync(join(root, 'shelf-api')), ON), 'pending');
+    const plain = join(dir, 'plain');
+    mkdirSync(plain);
+    git(plain, 'init', '-q', '-b', 'main');
+    assert.equal(await historyState(plain, ON), 'pending', 'a plain directory with no commits');
+  });
+
   it('after its first commit the repo is updated, then migrated by the next run', async () => {
     const o = await emptyRepo('catalogue');
     await cli(['catalogue'], { args: ['--cycle', 'c1'] });

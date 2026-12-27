@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { readHead } from '../fresh/clone-versions.js';
+import { emptyClone, readHead } from '../fresh/clone-versions.js';
 
 /** Mutable only so tests can reach them with small inputs (like FRESH_LIMITS). */
 export const HISTORY_LIMITS = {
@@ -56,7 +56,7 @@ export const MARKER_FILE = 'code-search-history.json';
 /** Left in `.git` by a depth-1 fetch over a full clone with history off: the next sync's maintenance reclaims the space once. */
 export const RECLAIM_FILE = 'code-search-history-reclaim';
 
-export type HistoryState = 'off' | 'ready' | 'pending';
+export type HistoryState = 'off' | 'ready' | 'empty' | 'pending';
 
 export interface HistoryMarker {
   v: 2;
@@ -129,11 +129,14 @@ export function isShallow(dir: string): Promise<boolean> { return exists(join(di
 
 /**
  * `off` with history off; `ready` when the marker exists, its head is the
- * clone's HEAD and the clone is not shallow; `pending` otherwise. Runs no git.
+ * clone's HEAD and the clone is not shallow; `empty` for a versioned clone of a
+ * repo with no commit (there is nothing to migrate); `pending` otherwise. Runs
+ * no git.
  */
 export async function historyState(dir: string, env: NodeJS.ProcessEnv = process.env): Promise<HistoryState> {
   if (!historyOn(env)) return 'off';
-  return (await cloneReady(dir)) ? 'ready' : 'pending';
+  if (await cloneReady(dir)) return 'ready';
+  return (await emptyClone(dir)) ? 'empty' : 'pending';
 }
 
 /** The marker check alone (no flag check). */

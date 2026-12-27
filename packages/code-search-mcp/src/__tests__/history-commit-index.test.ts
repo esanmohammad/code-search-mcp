@@ -18,7 +18,7 @@ import { configureLogger } from '../observability/logger.js';
 import { SEARCH_HISTORY_LIMITS, handleSearchHistoryTool, registerSearchHistoryTools } from '../tools/search-history.js';
 import { setUntrustedIdForTests } from '../tools/untrusted.js';
 import type { ServerContext } from '../server.js';
-import { BOT, DANA, KIM, NOW, SAM, SECRETS, commitAt, gitIn, makeHistoryRepo, markReady, type HistoryRepo } from './fixtures/history-repo.js';
+import { BOT, DANA, KIM, NOW, SAM, SECRETS, commitAt, gitIn, makeEmptyClone, makeHistoryRepo, markReady, type HistoryRepo } from './fixtures/history-repo.js';
 import { tmp } from './_harness.js';
 
 const ENV_KEYS = ['CODE_SEARCH_HISTORY_DAYS', 'CODE_SEARCH_FRESH_CLONES', 'CODE_SEARCH_SOURCES_DIR', 'CODE_SEARCH_DATA_DIR', 'CODE_SEARCH_FILE_TOOLS', 'CODE_SEARCH_LOCKDOWN'];
@@ -425,6 +425,37 @@ describe('search_history messages', () => {
     // Named repos are searched whatever the share of the rest.
     assert.match((await call({ query: 'retry', repos: ['beta', 'theta'] })).text, /Found 1 commit /);
     for (const dir of [one, ...more]) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('leaves empty clones out of the pending repos and the first build, and notes the named ones', async () => {
+    // Four empty beside three indexed: counted, they would look like an unfinished first build.
+    const blanks = ['blank-a', 'blank-b', 'blank-c', 'blank-d'].map((n) => makeEmptyClone(root, n));
+    const note = 'blank-a: empty repository (no commits)';
+    try {
+      const all = await call({ query: 'retry' });
+      assert.equal(all.isError, false, all.text);
+      assert.ok(!all.text.includes('missing:') && !all.text.includes('blank-'), all.text);
+
+      const named = (await call({ query: 'retry', repos: ['beta', 'blank-a', 'blank-b'] })).text;
+      assert.match(named, /\nWindow: since 2025-12-23 · Index: [^\n]* · blank-a: empty repository \(no commits\) · blank-b: empty repository \(no commits\)\n/);
+      assert.ok(!named.includes('missing:'), named);
+      assert.match(logged.at(-1)!, /outcome=ok$/);
+
+      const filtered = (await call({ query: 'retry', repos: ['alpha', 'blank-a'], paths: ['services/loans'] })).text;
+      assert.ok(filtered.includes(note) && !filtered.includes('missing:'), filtered);
+
+      const only = await call({ query: 'retry', repos: ['blank-a'] });
+      assert.equal(only.isError, false, only.text);
+      assert.ok(only.text.includes(note) && !only.text.includes('missing:'), only.text);
+
+      const theta = repo('theta', 'Theta retry');
+      rmSync(join(theta, '.git', 'code-search-history.json'));
+      assert.match((await call({ query: 'retry' })).text, /\nmissing: 1 repo not in the commit index yet \(history migration pending\): theta\n/);
+      rmSync(theta, { recursive: true, force: true });
+    } finally {
+      for (const link of blanks) rmSync(link, { force: true });
+      rmSync(join(root, '.versions'), { recursive: true, force: true });
+    }
   });
 
   it('keeps the noreply author without an address', async () => {

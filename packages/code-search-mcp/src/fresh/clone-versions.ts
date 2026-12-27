@@ -104,9 +104,14 @@ export async function readHead(dir: string): Promise<{ commit: string; branch?: 
   return { commit: '', branch };
 }
 
-/** A versioned clone of a repo with no commit, by its version's name (no git process); false for a folder that is not a link. */
-async function emptyClone(dir: string): Promise<boolean> {
-  try { return VERSION_RE.exec(basename(await retryEinval(() => readlink(dir))))?.[2] === NO_COMMIT; } catch { return false; }
+/**
+ * A versioned clone of a repo with no commit, by its version's name (no git
+ * process): given its link, or the version directory the link resolves to (what
+ * the tools hold). False for any other folder.
+ */
+export async function emptyClone(dir: string): Promise<boolean> {
+  const version = await retryEinval(() => readlink(dir)).catch(() => (basename(dirname(dirname(dir))) === VERSIONS ? dir : ''));
+  return VERSION_RE.exec(basename(version))?.[2] === NO_COMMIT;
 }
 
 /** "org/repo" of the clone's origin, as written (null when it has none GitHub-shaped). */

@@ -8,7 +8,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const NOW = new Date('2026-12-23T12:00:00Z');
@@ -60,6 +60,16 @@ export function commitAt(dir: string, who: Author, date: string, message: string
 export function markReady(dir: string): void {
   const head = gitIn(dir, ['rev-parse', 'HEAD']).trim();
   writeFileSync(join(dir, '.git', 'code-search-history.json'), `${JSON.stringify({ v: 2, days: 365, head, migratedAt: NOW.toISOString(), gcAt: NOW.toISOString() })}\n`);
+}
+
+/** A versioned clone of a repo with no commit: `<root>/<name>` links to `.versions/<name>/1-000000000000`. */
+export function makeEmptyClone(root: string, name: string): string {
+  const version = join('.versions', name, '1-000000000000');
+  mkdirSync(join(root, version), { recursive: true });
+  gitIn(join(root, version), ['init', '-q', '-b', 'main']);
+  gitIn(join(root, version), ['remote', 'add', 'origin', `https://github.com/acme/${name}.git`]);
+  symlinkSync(version, join(root, name));
+  return join(root, name);
 }
 
 export interface HistoryRepo {

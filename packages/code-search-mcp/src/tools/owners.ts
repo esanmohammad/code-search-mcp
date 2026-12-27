@@ -269,7 +269,8 @@ async function authorsSection(
   if (!clone) return unavailable('this repo has no local clone on this server.');
   const state = await OWNER_HOOKS.historyState(clone);
   if (state === 'off') return unavailable('history is off on this server.');
-  // An empty repo gets no history marker, so it stays 'pending' until it has a commit.
+  if (state === 'empty') return unavailable(`${EMPTY_REPO}.`);
+  // A plain clone of an empty repo gets no history marker, so it stays 'pending' until it has a commit.
   if (state === 'pending') {
     return unavailable(empty && !await headFromFiles(clone) ? `${EMPTY_REPO}.` : 'this repo\'s history is not migrated yet.');
   }

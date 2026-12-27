@@ -21,7 +21,7 @@ import type { ServerContext } from '../server.js';
 import { HISTORY_TOOL_LIMITS, handleHistoryTool, registerHistoryTools } from '../tools/history-tools.js';
 import { ConcurrencyGate } from '../zoekt/gate.js';
 import { startFakeGitHub, type FakeGitHub } from './_github-fake.js';
-import { BOT, DANA, NOW, SAM, SECRETS, commitAt, gitIn, makeHistoryRepo, markReady, type HistoryRepo } from './fixtures/history-repo.js';
+import { BOT, DANA, NOW, SAM, SECRETS, commitAt, gitIn, makeHistoryRepo, markReady, type HistoryRepo, makeEmptyClone } from './fixtures/history-repo.js';
 import { tmp } from './_harness.js';
 
 type Result = { content: Array<{ text: string }>; isError?: boolean };
@@ -439,6 +439,25 @@ describe('get_diff, one commit', () => {
     fake.filesPerPage = 1;
     has(await ok('get_diff', { repo: 'pending', commit: repo.sha.built }), 'changed files past the first 300 not shown (GitHub limit 300; open the commit on GitHub)');
     fake.filesPerPage = 300;
+  });
+});
+
+describe('an empty clone', () => {
+  before(() => {
+    makeEmptyClone(root, 'blank');
+    // GitHub already has commits that the clone has not fetched.
+    fake.repos.set('acme/blank', { commits: [], refs: {}, git: repo.dir });
+  });
+
+  it('get_blame refuses it as an empty repository', async () => {
+    await fails('get_blame', { repo: 'blank', path: 'src/billing/invoice.ts' }, 'get_blame: acme/blank is an empty repository (no commits).');
+    await fails('get_blame', { repo: 'blank', path: 'src/billing/invoice.ts', ref: 'main' }, 'get_blame: acme/blank is an empty repository (no commits).');
+  });
+
+  it('get_diff answered from GitHub says the clone is empty, not unmigrated', async () => {
+    const text = await ok('get_diff', { repo: 'blank', commit: repo.sha.rename });
+    has(text, 'missing: the clone of acme/blank has no commits yet (answered from GitHub)');
+    lacks(text, 'not migrated');
   });
 });
 

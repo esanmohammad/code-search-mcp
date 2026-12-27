@@ -429,7 +429,10 @@ async function resolveInput(call: Call, ready: boolean, input: string): Promise<
   return { sha, local: found !== null && 'sha' in found };
 }
 
-const pendingLine = (where: string): string => `local history of ${where} not migrated yet (answered from GitHub)`;
+/** Why an answer came from GitHub: the clone has no commit to read, or its history is not migrated. */
+const pendingLine = ({ where, origin }: Call): string => (origin!.commit
+  ? `local history of ${where} not migrated yet (answered from GitHub)`
+  : `the clone of ${where} has no commits yet (answered from GitHub)`);
 const FROM_GITHUB = 'Source: GitHub (not on the default branch, or a tag or branch name)';
 
 /** Committer emails in "…-by:" trailers: author emails are not printed. */
@@ -490,7 +493,7 @@ async function commitDiff(call: Call, ready: boolean, input: string, opts: DiffO
     title: `# ${call.where} · commit ${short(sha)}`,
     scope: `in commit ${short(sha)}`,
     commit: commitLine(sha, utc(commit.commitDate), target.local ? 'history' : 'GitHub'),
-    missing: ready ? [] : [pendingLine(call.where)],
+    missing: ready ? [] : [pendingLine(call)],
     intro,
     notes: [],
   }, found, opts, redactions, answer, log);
@@ -536,7 +539,7 @@ async function rangeDiff(call: Call, ready: boolean, baseInput: string, headInpu
     title: `# ${call.where} · ${short(base.sha)}...${short(head.sha)}`,
     scope: `between ${short(base.sha)} and ${short(head.sha)}`,
     commit: headDate ? commitLine(head.sha, utc(headDate), local ? 'history' : 'GitHub') : undefined,
-    missing: ready ? [] : [pendingLine(call.where)],
+    missing: ready ? [] : [pendingLine(call)],
     intro,
     notes,
   }, found, opts, new Redactions(), newAnswer(), log);
@@ -625,7 +628,9 @@ async function getBlame(args: Record<string, unknown>, ctx: ServerContext, signa
   log.query = path;
   const call = await openRepo(tool, ctx, args.repo as string, log, signal);
   if ('content' in call) return call;
-  if (await historyState(call.dir) !== 'ready') throw new Refused(`local history of ${call.where} is not migrated yet. Use get_line_history.`);
+  const state = await historyState(call.dir);
+  if (state === 'empty') throw new Refused(`${call.where} is an empty repository (no commits).`);
+  if (state !== 'ready') throw new Refused(`local history of ${call.where} is not migrated yet. Use get_line_history.`);
 
   const ref = typeof args.ref === 'string' ? args.ref : undefined;
   let sha: string;
