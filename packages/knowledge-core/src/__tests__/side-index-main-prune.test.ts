@@ -4,18 +4,29 @@
  * superseded less than the retention window ago; the index directories no
  * remaining version reads go with the others. It writes nothing to the table.
  * U1-U4 drive the function on a real small table through its `now` argument.
+ *
+ * I1-I5 run the real side index. Time is simulated there, because real Lance
+ * timestamps are seconds apart: Date is moved on (node:test mock timers), a
+ * version created while it is moved on by X is reported by listVersions X
+ * later, and a cutoff handed to Table.optimize is mapped back to the real
+ * timestamps (and corrected for the age LanceDB computes with the mocked
+ * clock), so the versions age by X.
  */
 
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSideManifest } from '@esankhan3/anvil-knowledge-core';
 import type { SideManifest } from '../side-index/manifest.js';
-import { SIDE_FOLD_SKIP_KEY, setSideIndexCrashHook } from '../side-index/manifest.js';
-import { pruneUnpinnedMain } from '../side-index/rollback.js';
+import { SIDE_FOLD_SKIP_KEY, setSideIndexCrashHook, writeSideManifest } from '../side-index/manifest.js';
+import { pruneUnpinnedMain, pruneVersions, rollbackToManifest } from '../side-index/rollback.js';
 import { readManifestIndexes, setManifestParseHook, v2ManifestName } from '../side-index/lance-manifest.js';
+import { resolveVectorTarget } from '../storage/resolve.js';
 import { VectorStore } from '../vector-store.js';
-import { tempRoot } from './_side-model.js';
+import { allRows, rowDigest, tempRoot } from './_side-model.js';
+import { fn, withKbFixture } from './kb-fixture.js';
+import type { KbFixture } from './kb-fixture.js';
 
 const H = 3_600_000;
 const TINY = '0.0000001';
@@ -282,5 +293,262 @@ describe('side index: the set-based prune of main', () => {
     const again = await prune();
     assert.deepEqual([again.removedVersions, again.removedDirs], [[], 0]);
     assert.deepEqual(logs, []);
+  });
+});
+
+const SIDE_ENV = { CODE_SEARCH_SIDE_INDEX: '1', CODE_SEARCH_FOLD_WINDOW: '', CODE_SEARCH_SIDE_MAX_ROWS: '1000000', CODE_SEARCH_LANCE_RETENTION_HOURS: TINY };
+
+const manifestOf = async (f: KbFixture): Promise<SideManifest> => (await readSideManifest(f.storage().blobs))!;
+const mainDir = (f: KbFixture): string => join(resolveVectorTarget(f.project, f.config).uri, 'chunks.lance');
+
+async function openStore(f: KbFixture, tableName = 'chunks'): Promise<VectorStore> {
+  const t = resolveVectorTarget(f.project, f.config);
+  const store = new VectorStore(t.uri, t.storageOptions, t.cacheBudget, t.indexConfig, { tableName });
+  await store.init();
+  return store;
+}
+const mainVersions = async (f: KbFixture): Promise<number[]> => versionsOf(await openStore(f));
+
+/** The main versions `m` pins: its own, `prev`'s and those of `recent`. */
+const pinnedMain = (m: SideManifest): number[] =>
+  [...new Set([m.main.version, ...(m.prev ? [m.prev.main.version] : []), ...(m.recent ?? []).map((r) => r.main.version)])].sort((a, b) => a - b);
+
+/** The bytes of the given directories under `_indices` (default: all). */
+function indexBytes(table: string, dirs = dirsOf(table)): number {
+  return dirs.reduce((total, d) => total + readdirSync(join(table, '_indices', d), { recursive: true })
+    .reduce((n: number, name) => { const s = statSync(join(table, '_indices', d, name as string)); return n + (s.isFile() ? s.size : 0); }, 0), 0);
+}
+
+const realNow = (): number => performance.timeOrigin + performance.now();
+
+/** The simulated clock: see the header. `calls` records every optimize. */
+async function simulatedClock(f: KbFixture): Promise<{
+  calls: Array<{ table: string }>;
+  at: (elapsedMs: number, body: () => Promise<void>) => Promise<void>;
+  restore: () => void;
+}> {
+  const openBoth = async (body: (tbl: any) => Promise<void>): Promise<void> => {
+    const t = resolveVectorTarget(f.project, f.config);
+    const db = await (await import('@lancedb/lancedb')).connect(t.uri);
+    for (const name of ['chunks', 'chunks_side']) {
+      const tbl = await db.openTable(name);
+      try { await body(tbl); } finally { tbl.close(); }
+    }
+    db.close();
+  };
+  let proto: any;
+  await openBoth(async (tbl) => { proto = Object.getPrototypeOf(tbl); });
+  const realList = proto.listVersions;
+  const realOptimize = proto.optimize;
+  const sim = { x: 0, offsets: new Map<string, number>() };
+  const calls: Array<{ table: string }> = [];
+  const offsetOf = (tbl: { name: string }, version: number): number => {
+    const k = `${tbl.name}@${version}`;
+    if (!sim.offsets.has(k)) sim.offsets.set(k, sim.x);
+    return sim.offsets.get(k)!;
+  };
+  proto.listVersions = async function (this: { name: string }) {
+    const vs: Array<{ version: number; timestamp: Date }> = await realList.call(this);
+    return vs.map((v) => ({ ...v, timestamp: new Date(new Date(v.timestamp).getTime() + offsetOf(this, v.version)) }));
+  };
+  proto.optimize = async function (this: { name: string }, opts?: { cleanupOlderThan?: Date }) {
+    calls.push({ table: this.name });
+    if (!opts?.cleanupOlderThan) return realOptimize.call(this, opts);
+    const vs: Array<{ version: number; timestamp: Date }> = await realList.call(this);
+    const kept = vs
+      .map((v) => ({ real: new Date(v.timestamp).getTime(), sim: new Date(v.timestamp).getTime() + offsetOf(this, v.version) }))
+      .filter((v) => v.sim >= opts.cleanupOlderThan!.getTime());
+    const realCutoff = kept.length > 0 ? Math.min(...kept.map((v) => v.real)) - 1 : realNow() + 1000;
+    return realOptimize.call(this, { ...opts, cleanupOlderThan: new Date(realCutoff + (Date.now() - realNow())) });
+  };
+  const prime = (): Promise<void> => openBoth(async (tbl) => { await tbl.listVersions(); });
+  await prime();
+  return {
+    calls,
+    at: async (elapsedMs, body) => {
+      await prime(); // every version so far was created at the previous elapsed time
+      sim.x = elapsedMs;
+      mock.timers.enable({ apis: ['Date'], now: realNow() + elapsedMs });
+      try { await body(); } finally { mock.timers.reset(); await prime(); }
+    },
+    restore: () => { proto.listVersions = realList; proto.optimize = realOptimize; },
+  };
+}
+
+/** G1 bootstrap, G2 side run, then a fold-in (G3). */
+async function foldIn(f: KbFixture): Promise<{ g2: SideManifest; g3: SideManifest }> {
+  f.repo('r0', { 'src/a.ts': fn('alpha') + fn('beta'), 'src/b.ts': fn('gamma') });
+  f.repo('r1', { 'src/c.ts': fn('delta') });
+  f.repo('r2', { 'src/k.ts': fn('untouched') }); // stays in main throughout
+  await f.index();
+  f.write('r0', 'src/a.ts', fn('alphaTwo') + fn('beta'));
+  f.commit('r0');
+  await f.index();
+  const g2 = await manifestOf(f);
+  f.write('r0', 'src/b.ts', fn('gammaTwo'));
+  f.commit('r0');
+  await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index());
+  const g3 = await manifestOf(f);
+  assert.equal(g3.foldEpoch, g2.foldEpoch + 1, 'the third run is a fold-in');
+  return { g2, g3 };
+}
+
+async function change(f: KbFixture, repo: string, file: string, name: string): Promise<void> {
+  f.write(repo, file, fn(name));
+  f.commit(repo);
+  await f.index();
+}
+
+const noDebtFields = (m: SideManifest): void => {
+  for (const k of ['mainPruneAfter', 'mainPruneVersion', 'mainPruneVersionTime']) assert.ok(!(k in m), `generation ${m.generation} has no ${k}`);
+};
+const removedLine = (f: KbFixture): boolean => f.log().some((l) => /^side index: main prune: removed versions /.test(l));
+
+describe('side index: a run prunes main to what is published', () => {
+  it('I1 + I3: after a fold-in, later runs drop each version once no manifest pins it, without optimizing main; the time-based cleanup and rollback of an older build still work', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      const { g2, g3 } = await foldIn(f);
+      const m0 = g2.main.version; // the pre-fold main version
+      assert.equal(g3.prev!.main.version, m0);
+      noDebtFields(g3);
+      assert.ok(removedLine(f), f.log().join('\n'));
+      assert.deepEqual(await mainVersions(f), pinnedMain(g3), 'the fold-in\'s intermediate versions are gone; the pre-fold one stays while pinned');
+      const E = H + g3.recent!.at(-1)!.measuredMs; // 1 h + M (+ R, here nothing)
+
+      const lancedb = await import('@lancedb/lancedb');
+      const db = await lancedb.connect(resolveVectorTarget(f.project, f.config).uri);
+      const reader = async (version: number): Promise<{ table: any; rows: number }> => {
+        const table = await db.openTable('chunks');
+        await table.checkout(version);
+        return { table, rows: await table.countRows() };
+      };
+      /** A reader of the published snapshot `m` (main and side). `check`: it still reads it, through both indexes. */
+      const holdSnapshot = async (m: SideManifest, newName: string): Promise<{ check: () => Promise<void> }> => {
+        const main = await reader(m.main.version);
+        const side = await db.openTable('chunks_side');
+        await side.checkout(m.side.version);
+        const sideRows = await side.countRows();
+        const find = (table: any, q: string): Promise<unknown[]> => table.search(q, 'fts', 'contextualizedContent').limit(5).toArray();
+        return {
+          check: async () => {
+            assert.deepEqual([await main.table.countRows(), await side.countRows()], [main.rows, sideRows]);
+            assert.ok((await find(main.table, 'number')).length > 0);
+            assert.ok((await find(side, newName)).length > 0, `${newName} found in the held snapshot`);
+            main.table.close(); side.close();
+          },
+        };
+      };
+      const clock = await simulatedClock(f);
+      const mainOptimizes = (): number => clock.calls.filter((c) => c.table === 'chunks').length;
+      try {
+        await clock.at(E + 60_000, () => change(f, 'r0', 'src/a.ts', 'alphaThree'));
+        const g4 = await manifestOf(f);
+        assert.ok(removedLine(f), f.log().join('\n'));
+        assert.ok(!(await mainVersions(f)).includes(m0), 'the pre-fold version left prev and recent: gone');
+        assert.deepEqual(await mainVersions(f), pinnedMain(g4));
+        assert.ok((await mainVersions(f)).includes(g3.main.version), 'the previous main version stays');
+
+        await clock.at(E + 30 * 60_000, () => change(f, 'r1', 'src/c.ts', 'deltaTwo'));
+        const g5 = await manifestOf(f);
+        assert.ok((await mainVersions(f)).includes(g3.main.version), 'still inside its recent window');
+        assert.deepEqual(await mainVersions(f), pinnedMain(g5));
+        const prevReader = await holdSnapshot(g5, 'deltaTwo'); // the run below makes it m.prev
+
+        await clock.at(2 * E + 15 * 60_000, () => change(f, 'r0', 'src/b.ts', 'gammaThree'));
+        const g6 = await manifestOf(f);
+        const after = await mainVersions(f);
+        assert.ok(!after.includes(g3.main.version), 'past its recent window');
+        assert.deepEqual(after, pinnedMain(g6));
+        assert.equal(g6.prev!.main.version, g5.main.version);
+        const current = await holdSnapshot(g6, 'gammaThree');
+        await prevReader.check();
+        await current.check();
+        for (const q of ['gammaThree', 'alphaThree', 'deltaTwo']) assert.ok((await f.search(q)).length > 0, `${q} found`);
+        assert.equal(mainOptimizes(), 0, 'no optimize of main outside the fold-in');
+        for (const m of [g4, g5, g6]) noDebtFields(m);
+
+        // _indices holds exactly what the pinned versions read.
+        const table = mainDir(f);
+        const used = new Set(after.flatMap((v) => readManifestIndexes(readFileSync(manifestPath(table, v))).indexes.map((i) => i.uuid)));
+        assert.deepEqual(dirsOf(table), [...used].sort());
+        assert.equal(indexBytes(table), indexBytes(table, [...used]));
+
+        clock.restore();
+
+        // I3: the older builds' cleanup (pruneVersions) and rollback work on the gaps.
+        const rows = async (): Promise<string[][]> => Promise.all(after.map(async (v) => {
+          const r = await reader(v);
+          const out = (await allRows(r.table)).map(rowDigest).sort();
+          r.table.close();
+          return out;
+        }));
+        const want = await rows();
+        const [main, side] = [await openStore(f), await openStore(f, 'chunks_side')];
+        const logs: string[] = [];
+        assert.equal(await pruneVersions([main], g6, 0, (l) => logs.push(l)), true, logs.join('\n'));
+        await rollbackToManifest(main, side, g6, f.storage().blobs, (l) => logs.push(l));
+        assert.ok(logs.some((l) => /rolled back chunks /.test(l)), logs.join('\n'));
+        assert.deepEqual(await rows(), want);
+      } finally { clock.restore(); db.close(); }
+    }));
+  });
+
+  it('I2: a manifest with the old debt fields: they are ignored and dropped, and the prune runs', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      const { g2, g3 } = await foldIn(f);
+      const debt = { mainPruneAfter: new Date(Date.now() - 60_000).toISOString(), mainPruneVersion: g2.main.version, mainPruneVersionTime: g2.main.versionTime };
+      const setDebt = async (): Promise<void> => writeSideManifest(f.storage().blobs, { ...(await manifestOf(f)), ...debt } as SideManifest);
+      await setDebt();
+      await change(f, 'r1', 'src/c.ts', 'deltaTwo');
+      const g4 = await manifestOf(f);
+      assert.equal(g4.generation, g3.generation + 1);
+      noDebtFields(g4);
+      assert.deepEqual(await mainVersions(f), pinnedMain(g4));
+
+      // A quarantine-only write spreads the manifest it read, fields and all.
+      await setDebt();
+      const proto = Object.getPrototypeOf((await openStore(f)).rawTable());
+      const realAdd = proto.add;
+      proto.add = function (this: { name: string }, data: any, ...rest: unknown[]) {
+        return realAdd.call(this, this.name === 'chunks_side' ? data.map((r: any) => ({ ...r, content: `${r.content} /*corrupt*/` })) : data, ...rest);
+      };
+      try { await change(f, 'r1', 'src/c.ts', 'deltaThree'); } finally { proto.add = realAdd; }
+      const q = await manifestOf(f);
+      assert.equal(q.generation, g4.generation, 'nothing published');
+      assert.ok(q.quarantine?.r1 && 'mainPruneAfter' in q);
+      await f.index();
+      const g5 = await manifestOf(f);
+      assert.equal(g5.generation, g4.generation + 1);
+      noDebtFields(g5);
+      assert.deepEqual(await mainVersions(f), pinnedMain(g5));
+      assert.ok((await f.search('deltaThree')).length > 0);
+    }));
+  });
+
+  it('I5: a quiet run prunes; with the flag off the prune is never called', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      await foldIn(f);
+      const real = VectorStore.prototype.datasetDir; // only the prune asks for it
+      let calls = 0;
+      VectorStore.prototype.datasetDir = function (this: VectorStore) { calls++; return real.call(this); };
+      try {
+        const orphan = join(mainDir(f), '_indices', '00000000-0000-4000-8000-000000000000');
+        mkdirSync(orphan);
+        const old = new Date(Date.now() - H);
+        utimesSync(orphan, old, old);
+        const before = await manifestOf(f);
+        await f.index();
+        assert.equal((await manifestOf(f)).generation, before.generation, 'a quiet run');
+        assert.equal(calls, 1);
+        assert.ok(!existsSync(orphan));
+
+        calls = 0;
+        await withEnv({ CODE_SEARCH_SIDE_INDEX: undefined }, async () => {
+          await change(f, 'r1', 'src/c.ts', 'deltaOff'); // retires the side index
+          await change(f, 'r1', 'src/c.ts', 'deltaStillOff');
+        });
+        assert.equal(calls, 0);
+      } finally { VectorStore.prototype.datasetDir = real; }
+    }));
   });
 });

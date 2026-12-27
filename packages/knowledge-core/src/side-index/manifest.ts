@@ -17,7 +17,7 @@ export const SIDE_MANIFEST_KEY = 'side_manifest.json';
 export const SIDE_MANIFEST_TMP_KEY = `${SIDE_MANIFEST_KEY}.tmp`;
 /** `{startedAt, heavy}` while a fold-in runs; left behind by a crashed one. */
 export const SIDE_FOLD_ATTEMPT_KEY = 'side_fold_attempt.json';
-/** `{at, kind, reason}` of the last fold-in or main prune the disk budget skipped; deleted when that step next runs. */
+/** `{at, kind, reason}` of the last fold-in the disk budget skipped; deleted when that step next runs. */
 export const SIDE_FOLD_SKIP_KEY = 'side_fold_skip.json';
 export const MAIN_TABLE = 'chunks';
 export const SIDE_TABLE = 'chunks_side';
@@ -59,18 +59,6 @@ export interface SideManifest {
    *  only `prev`), so a version quiet for hours is not pruned minutes after it
    *  was replaced. Absent in manifests written before it existed: empty. */
   recent?: RecentVersions[];
-  /** Set by a fold-in's publish to its time + 1 h + measured duration, carried
-   *  until the pre-fold main version (`mainPruneVersion`) no longer exists:
-   *  each publishing run past that time retries the main prune (the unchanged
-   *  cutoff reaches the pre-fold version later), then the field is removed.
-   *  Absent: nothing owed. */
-  mainPruneAfter?: string;
-  /** The main version before the fold-in that set `mainPruneAfter`: the debt
-   *  is paid when this version is gone. Absent with `mainPruneAfter` (a
-   *  manifest of an earlier build): one prune pays the debt. */
-  mainPruneVersion?: number;
-  /** Lance's commit time of `mainPruneVersion`: until the cleanup cutoff passes it, a prune would delete nothing, so no run is started for it. Absent in earlier manifests. */
-  mainPruneVersionTime?: string;
   /** repo → the commit its rows were built from. */
   commits: Record<string, string>;
   foldEpoch: number;

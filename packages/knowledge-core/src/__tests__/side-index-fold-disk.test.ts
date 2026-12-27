@@ -1,20 +1,21 @@
 /**
  * Fold-in disk: a fold-in runs ONE optimize of
- * main (with the prune cutoff inside it), none after the publish; every
- * main optimize waits for the disk budget; a main prune waits for the fold
- * window. Search results are those of the old path (zero-stale, recall).
+ * main (with the prune cutoff inside it), none after the publish; it waits for
+ * the disk budget, which counts what the prune of unpinned versions freed.
+ * Search results are those of the old path (zero-stale, recall).
  */
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { getRetriever, readSideManifest, sideIndexFoldDue, sideIndexStatus, VectorStore } from '@esankhan3/anvil-knowledge-core';
 import type { CodeChunk, SideManifest } from '@esankhan3/anvil-knowledge-core';
 import { resolveVectorTarget } from '../storage/resolve.js';
 import { smallFragmentBytes } from '../vector-store.js';
 import { foldSideIntoMain } from '../side-index/fold-in.js';
-import { foldPruneCutoff, NO_PRUNE, pinnedVersionOf, pruneMainWhenDue, pruneVersions } from '../side-index/rollback.js';
+import { foldPruneCutoff, NO_PRUNE, pinnedVersionOf, pruneVersions } from '../side-index/rollback.js';
+import { readManifestIndexes, v2ManifestName } from '../side-index/lance-manifest.js';
 import { FOLD_DISK_FACTOR, FOLD_DISK_MARGIN, PRUNE_DISK_FACTOR, diskNeed, mainDiskBudget, setFreeBytesHook } from '../side-index/disk-budget.js';
 import { SIDE_FOLD_SKIP_KEY, writeSideManifest } from '../side-index/manifest.js';
 import { retireSideIndexIfPresent } from '../side-index/side-run.js';
@@ -36,10 +37,6 @@ function withEnv<T>(vars: Record<string, string | undefined>, body: () => Promis
     for (const [k, v] of Object.entries(prev)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   });
 }
-
-const hhmm = (ms: number): string => { const d = new Date(ms); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
-const inWindow = (): string => { const n = Date.now(); return `${hhmm(n - H)}-${hhmm(n + H)}`; };
-const outsideWindow = (): string => { const n = Date.now(); return `${hhmm(n + 6 * H)}-${hhmm(n + 7 * H)}`; };
 
 const manifestOf = async (f: KbFixture): Promise<SideManifest> => (await readSideManifest(f.storage().blobs))!;
 
@@ -385,73 +382,6 @@ describe('fold-in disk: disk budget', () => {
 });
 
 // ---------------------------------------------------------------------------
-// pruneMainWhenDue: inside the fold window, and within the budget
-// ---------------------------------------------------------------------------
-
-describe('fold-in disk: main prune waits for the fold window and the disk', () => {
-  function fakes(): { main: VectorStore; blobs: any; m: SideManifest; optimized: Array<Date | undefined>; logs: string[]; store: Map<string, unknown> } {
-    const optimized: Array<Date | undefined> = [];
-    const store = new Map<string, unknown>();
-    const main = {
-      rawTable: () => ({ optimize: async (o?: { cleanupOlderThan?: Date }) => { optimized.push(o?.cleanupOlderThan); }, listVersions: async () => [] }),
-      optimizeFootprint: async () => ({ dir: '/x', indexBytes: 1000, smallFragmentBytes: 0 }),
-    } as unknown as VectorStore;
-    const blobs = {
-      getJson: async (k: string) => store.get(k) ?? null,
-      putJson: async (k: string, v: unknown) => { store.set(k, v); },
-      delete: async (k: string) => { store.delete(k); },
-      exists: async (k: string) => store.has(k),
-    };
-    const old = new Date(Date.now() - 10 * H).toISOString();
-    const m = {
-      format: 1, generation: 4, publishedAt: old,
-      main: { version: 9, versionTime: old, rows: 1, deletedRows: 0 }, side: { version: 9, versionTime: old, rows: 0 },
-      prev: null, recent: [], mainPruneAfter: new Date(Date.now() - H).toISOString(), commits: {}, foldEpoch: 1, lastFoldAt: old, vectorIndex: null, blocked: {},
-    } as unknown as SideManifest;
-    return { main, blobs, m, optimized, logs: [], store };
-  }
-
-  it('does nothing outside the window (logged once), runs inside it when the budget passes', async () => {
-    const x = fakes();
-    const log = (l: string): void => { x.logs.push(l); };
-    await withEnv({ CODE_SEARCH_FOLD_WINDOW: outsideWindow() }, async () => {
-      await pruneMainWhenDue(x.main, x.m, 0, x.blobs, log);
-      await pruneMainWhenDue(x.main, x.m, 0, x.blobs, log);
-    });
-    assert.equal(x.optimized.length, 0, 'no optimize outside the window');
-    assert.equal(x.logs.filter((l) => /waits for the fold window/.test(l)).length, 1, 'logged once');
-    assert.ok(!x.store.has('side_manifest.json'), 'the debt is kept');
-
-    try {
-      setFreeBytesHook(async () => 1_000_000);
-      await withEnv({ CODE_SEARCH_FOLD_WINDOW: inWindow() }, () => pruneMainWhenDue(x.main, x.m, 0, x.blobs, log));
-    } finally { setFreeBytesHook(null); }
-    assert.equal(x.optimized.length, 1, 'one optimize inside the window');
-    const written = x.store.get('side_manifest.json') as SideManifest;
-    assert.equal(written.mainPruneAfter, undefined, 'the debt is cleared');
-  });
-
-  it('short of disk it waits (WARN once, status record), and prunes once the space is there', async () => {
-    const x = fakes();
-    const log = (l: string): void => { x.logs.push(l); };
-    try {
-      setFreeBytesHook(async () => 10);
-      await withEnv({ CODE_SEARCH_FOLD_WINDOW: inWindow() }, async () => {
-        await pruneMainWhenDue(x.main, x.m, 0, x.blobs, log);
-        await pruneMainWhenDue(x.main, x.m, 0, x.blobs, log);
-      });
-      assert.equal(x.optimized.length, 0);
-      assert.equal(x.logs.filter((l) => /WARN side index: main prune skipped: disk budget \(need [\d.]+ GB, free [\d.]+ GB\)/.test(l)).length, 1, 'WARN once');
-      assert.ok((x.store.get(SIDE_FOLD_SKIP_KEY) as Record<string, unknown>)['main-prune'], 'recorded as a main-prune skip');
-      setFreeBytesHook(async () => 1_000_000);
-      await withEnv({ CODE_SEARCH_FOLD_WINDOW: inWindow() }, () => pruneMainWhenDue(x.main, x.m, 0, x.blobs, log));
-    } finally { setFreeBytesHook(null); }
-    assert.equal(x.optimized.length, 1);
-    assert.ok(!x.store.has(SIDE_FOLD_SKIP_KEY), 'the skip record is cleared');
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Live index bytes, prune before fold, retire, WARN once
 // ---------------------------------------------------------------------------
 
@@ -519,104 +449,57 @@ describe('fold-in disk: live index bytes only', () => {
   });
 });
 
-describe('fold-in disk: large-index numbers', () => {
-  const fakeMain = (state: { free: number }, onOptimize: () => void) => ({
-    rawTable: () => ({ optimize: async () => { onOptimize(); }, listVersions: async () => [] }),
-    optimizeFootprint: async () => ({ dir: '/x', indexBytes: 21 * GB, smallFragmentBytes: 40 * GB }),
-  }) as unknown as VectorStore;
-  const debt = (): SideManifest => {
-    const old = new Date(Date.now() - 10 * H).toISOString();
-    return {
-      format: 1, generation: 4, publishedAt: old,
-      main: { version: 9, versionTime: old, rows: 1, deletedRows: 0 }, side: { version: 9, versionTime: old, rows: 0 },
-      prev: null, recent: [], mainPruneAfter: new Date(Date.now() - H).toISOString(), commits: {}, foldEpoch: 1, lastFoldAt: old, vectorIndex: null, blocked: {},
-    } as unknown as SideManifest;
-  };
+describe('fold-in disk: the prune frees main before the disk budget', () => {
+  it('I6: unpinned index copies on disk leave no room for the fold-in; the run prunes them first, then folds with its one optimize', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      const g = await historyUntilFold(f, 0);
+      const main = await openMain(f);
+      // Unpublished index copies, as an optimize outside the fold-in leaves them.
+      await main.optimizeIndexes({ cleanupOlderThan: NO_PRUNE });
+      await main.optimizeIndexes({ cleanupOlderThan: NO_PRUNE });
+      const table = join(resolveVectorTarget(f.project, f.config).uri, 'chunks.lance');
+      const bytesOf = (dirs: string[]): number => dirs.reduce((a, d) => a + readdirSync(join(table, '_indices', d), { recursive: true })
+        .reduce((n: number, name) => { const s = statSync(join(table, '_indices', d, name as string)); return n + (s.isFile() ? s.size : 0); }, 0), 0);
+      const onDisk = (): number => bytesOf(readdirSync(join(table, '_indices')));
+      const pins = [g.main.version, g.prev!.main.version, ...g.recent!.map((r) => r.main.version)];
+      const pinnedDirs = new Set(pins.flatMap((v) => readManifestIndexes(readFileSync(join(table, '_versions', v2ManifestName(v)))).indexes.map((i) => i.uuid)));
+      const pinned = bytesOf([...pinnedDirs]);
+      const garbage = onDisk() - pinned;
 
-  for (const [name, free, freed] of [
-    ['debt open (the pinned pre-fold copy still on disk): free 88 GB', 88, 21 + 40],
-    ['after a heavy fold (retrain leftovers on disk): free 75 GB', 75, 21 + 21 + 40],
-  ] as const) {
-    it(`${name}: the fold-in alone would be skipped, the prune runs first, then the fold-in fits`, async () => {
-      const state = { free: free * GB };
-      const main = fakeMain(state, () => { state.free += freed * GB; });
-      const store = new Map<string, unknown>();
-      const blobs = { getJson: async (k: string) => store.get(k) ?? null, putJson: async (k: string, v: unknown) => { store.set(k, v); }, delete: async (k: string) => { store.delete(k); }, exists: async (k: string) => store.has(k) } as any;
+      const at = await openMain(f);
+      await at.rawTable().checkout(g.main.version);
+      const need = diskNeed((await at.optimizeFootprint({ hasDeletions: g.main.deletedRows > 0 }))!, FOLD_DISK_FACTOR);
+      const capacity = need + pinned + Math.floor(garbage / 2);
+      assert.ok(capacity - onDisk() < need, 'with the unpinned copies on disk the fold-in does not fit');
+
+      const spy = await spyOptimize(f);
       try {
-        setFreeBytesHook(async () => state.free);
-        const fold = (await mainDiskBudget(main, 'fold-in'))!;
-        assert.equal(fold.ok, false, `fold-in needs ${(fold.needBytes / GB).toFixed(1)} GB of ${free}`);
-        assert.equal(fold.needBytes, diskNeed({ indexBytes: 21 * GB, smallFragmentBytes: 40 * GB }, FOLD_DISK_FACTOR));
-        assert.equal((await mainDiskBudget(main, 'main-prune'))!.ok, true, 'the prune needs one index copy only');
-        const m = await withEnv({ CODE_SEARCH_FOLD_WINDOW: '' }, () => pruneMainWhenDue(main, debt(), 0, blobs, () => {}));
-        assert.equal(m.mainPruneAfter, undefined, 'the prune ran and paid the debt');
-        assert.equal((await mainDiskBudget(main, 'fold-in'))!.ok, true, 'the fold-in now fits');
-      } finally { setFreeBytesHook(null); }
-    });
-  }
-});
+        setFreeBytesHook(async () => capacity - onDisk());
+        f.write('r0', 'src/b.ts', fn('gammaTwo'));
+        f.commit('r0');
+        await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index());
+      } finally { setFreeBytesHook(null); spy.restore(); }
+      assert.equal((await manifestOf(f)).foldEpoch, g.foldEpoch + 1, 'the fold-in ran');
+      assert.equal(spy.calls.filter((c) => c.table === 'chunks').length, 1, 'one optimize of main');
+      const log = f.log();
+      const prune = log.findIndex((l) => /main prune: removed/.test(l));
+      const fold = log.findIndex((l) => /side index: fold-in \(/.test(l));
+      assert.ok(prune >= 0 && fold > prune, `the prune (line ${prune}) comes before the fold-in (line ${fold})`);
+      assert.ok(!log.some((l) => /skipped/.test(l)), log.join('\n'));
+      for (const q of ['gammaTwo', 'alphaTwo']) assert.ok((await f.search(q)).length > 0, `${q} found`);
+    }));
+  });
 
-describe('fold-in disk: the window run pays the debt before the fold-in', () => {
-  it('debt open + a fold-in due in the window: main is optimized twice, the prune first, and the fold-in is not skipped for the pinned copy', async (t) => {
+  it('sideIndexFoldDue: no run is started just to prune main, not even for the debt fields of an older build', async (t) => {
     await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
       await historyUntilFold(f, 0);
       f.write('r0', 'src/b.ts', fn('gammaTwo'));
       f.commit('r0');
-      await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index()); // G3: a fold-in, with debt
-      f.write('r1', 'src/c.ts', fn('deltaTwo'));
-      f.commit('r1');
-      await f.index(); // G4: a side run (side has rows)
-      const g4 = await manifestOf(f);
-      assert.ok(g4.side.rows > 0 && g4.mainPruneAfter);
-      // The debt is due now (no pre-fold version recorded: one prune pays it).
-      const { mainPruneVersion: _v, ...rest } = g4;
-      await writeSideManifest(f.storage().blobs, { ...rest, mainPruneAfter: new Date(Date.now() - 60_000).toISOString() } as SideManifest);
-      const due = await manifestOf(f);
-
-      const main = await openMain(f);
-      const hasDel = due.main.deletedRows > 0;
-      const fp = (await main.optimizeFootprint({ hasDeletions: hasDel }))!;
-      const need1 = diskNeed(fp, PRUNE_DISK_FACTOR);
-      const need2 = diskNeed(fp, FOLD_DISK_FACTOR);
-      assert.ok(need1 < need2);
-      const spy = await spyOptimize(f);
-      let pruned = false;
-      const real = spy.calls.push.bind(spy.calls);
-      spy.calls.push = (...c) => { pruned = true; return real(...c); };
-      try {
-        setFreeBytesHook(async () => (pruned ? need2 * 4 : Math.floor((need1 + need2) / 2)));
-        f.write('r1', 'src/c.ts', fn('deltaThree'));
-        f.commit('r1');
-        await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1', CODE_SEARCH_FOLD_WINDOW: inWindow() }, () => f.index());
-      } finally { setFreeBytesHook(null); spy.restore(); }
-      const g5 = await manifestOf(f);
-      assert.equal(g5.foldEpoch, due.foldEpoch + 1, 'the fold-in ran');
-      assert.equal(spy.calls.filter((c) => c.table === 'chunks').length, 2, 'the prune, then the fold-in');
-      const log = f.log();
-      const prune = log.findIndex((l) => /pruning main/.test(l));
-      const fold = log.findIndex((l) => /side index: fold-in \(/.test(l));
-      assert.ok(prune >= 0 && fold > prune, `the prune (line ${prune}) comes before the fold-in (line ${fold})`);
-      assert.ok(!log.some((l) => /skipped/.test(l)));
-      for (const q of ['deltaThree', 'gammaTwo', 'alphaTwo']) assert.ok((await f.search(q)).length > 0, `${q} found`);
-    }));
-  });
-
-  it('sideIndexFoldDue: open debt in the window is a reason to run; not outside it, not before it is due, not right after a disk skip', async (t) => {
-    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
-      await historyUntilFold(f, 0);
-      const g = await manifestOf(f);
-      const set = (after: string | undefined): Promise<void> => writeSideManifest(f.storage().blobs, { ...g, mainPruneAfter: after } as SideManifest);
-      const due = (): Promise<boolean> => sideIndexFoldDue(f.project, f.config);
-      assert.equal(await due(), false, 'no debt, no fold due');
-      await set(new Date(Date.now() - 60_000).toISOString());
-      assert.equal(await due(), true, 'debt due, no window configured');
-      await withEnv({ CODE_SEARCH_FOLD_WINDOW: outsideWindow() }, async () => assert.equal(await due(), false, 'outside the window'));
-      await withEnv({ CODE_SEARCH_FOLD_WINDOW: inWindow() }, async () => assert.equal(await due(), true, 'inside the window'));
-      await set(new Date(Date.now() + H).toISOString());
-      assert.equal(await due(), false, 'not due yet');
-      await set(new Date(Date.now() - 60_000).toISOString());
-      await f.storage().blobs.putJson(SIDE_FOLD_SKIP_KEY, { 'main-prune': { at: new Date().toISOString(), reason: 'disk budget' } });
-      assert.equal(await due(), false, 'skipped for disk a moment ago');
+      await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index());
+      for (const later of [0, 3 * H, 30 * H]) assert.equal(await sideIndexFoldDue(f.project, f.config, new Date(Date.now() + later)), false, `${later / H} h later`);
+      // A debt with no recorded version time, as the older builds counted as payable.
+      await writeSideManifest(f.storage().blobs, { ...(await manifestOf(f)), mainPruneAfter: new Date(Date.now() - 60_000).toISOString(), mainPruneVersion: undefined, mainPruneVersionTime: undefined } as unknown as SideManifest);
+      assert.equal(await sideIndexFoldDue(f.project, f.config), false);
     }));
   });
 });
@@ -674,72 +557,13 @@ describe('fold-in disk: skip episodes and the retire path', () => {
   });
 });
 
-describe('fold-in disk: no idle runs for a prune that cannot delete anything or keeps failing', () => {
-  it('open debt is not "due" to the scheduler until the cutoff passes the pre-fold version; manifests without its time keep working', async (t) => {
-    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
-      const g = await historyUntilFold(f, 0);
-      const set = (extra: Partial<SideManifest>): Promise<void> => writeSideManifest(f.storage().blobs, { ...g, mainPruneAfter: new Date(Date.now() - 60_000).toISOString(), ...extra } as SideManifest);
-      const due = (): Promise<boolean> => sideIndexFoldDue(f.project, f.config);
-      const pinnedAt = Date.parse(g.main.versionTime);
-      await set({ mainPruneVersionTime: new Date(pinnedAt).toISOString() }); // the cutoff is 1 h before g's own versions: not past it
-      assert.equal(await due(), false, 'the pre-fold version is as young as the pinned ones: nothing a prune could delete');
-      await set({ mainPruneVersionTime: new Date(pinnedAt - 3 * H).toISOString() });
-      assert.equal(await due(), true, 'the cutoff has passed the pre-fold version');
-      await set({});
-      assert.equal(await due(), true, 'an earlier manifest (no time recorded) is due as before');
-      // The fold-in's publish records the time of the version it replaced; a paid debt drops it.
-      f.write('r0', 'src/b.ts', fn('gammaTwo'));
-      f.commit('r0');
-      await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => f.index());
-      const folded = await manifestOf(f);
-      assert.equal(folded.mainPruneVersionTime, g.main.versionTime);
-      assert.equal(folded.mainPruneVersion, g.main.version);
-    }));
-  });
-
-  const debtManifest = (): SideManifest => {
-    const old = new Date(Date.now() - 10 * H).toISOString();
-    return {
-      format: 1, generation: 4, publishedAt: old,
-      main: { version: 9, versionTime: old, rows: 1, deletedRows: 0 }, side: { version: 9, versionTime: old, rows: 0 },
-      prev: null, recent: [], mainPruneAfter: new Date(Date.now() - H).toISOString(), mainPruneVersion: 3,
-      mainPruneVersionTime: new Date(Date.now() - 20 * H).toISOString(), commits: {}, foldEpoch: 1, lastFoldAt: old, vectorIndex: null, blocked: {},
-    } as unknown as SideManifest;
-  };
-  const blobsOf = (store: Map<string, unknown>): any => ({
-    getJson: async (k: string) => store.get(k) ?? null, putJson: async (k: string, v: unknown) => { store.set(k, v); },
-    delete: async (k: string) => { store.delete(k); }, exists: async (k: string) => store.has(k),
-  });
-
-  for (const [name, optimize, versions, why] of [
-    ['the optimize fails', async () => { throw new Error('boom'); }, async () => [{ version: 3, timestamp: new Date(Date.now() - 20 * H) }], 'prune failed'],
-    ['the owed version survives the optimize', async () => {}, async () => [{ version: 3, timestamp: new Date(Date.now() - 20 * H) }], 'still there'],
-  ] as const) {
-    it(`when ${name}, a skip is recorded (WARN once) and the scheduler stops asking for an hour`, async () => {
-      const store = new Map<string, unknown>();
-      const logs: string[] = [];
-      const main = { rawTable: () => ({ optimize, listVersions: versions }), optimizeFootprint: async () => ({ dir: '/x', indexBytes: 1000, smallFragmentBytes: 0 }) } as unknown as VectorStore;
-      try {
-        setFreeBytesHook(async () => 1_000_000);
-        await withEnv({ CODE_SEARCH_FOLD_WINDOW: '' }, async () => {
-          const m = await pruneMainWhenDue(main, debtManifest(), 0, blobsOf(store), (l) => logs.push(l));
-          assert.ok(m.mainPruneAfter, 'the debt stays');
-          await pruneMainWhenDue(main, debtManifest(), 0, blobsOf(store), (l) => logs.push(l));
-        });
-      } finally { setFreeBytesHook(null); }
-      const skip = (store.get(SIDE_FOLD_SKIP_KEY) as Record<string, { reason: string }>)['main-prune'];
-      assert.match(skip.reason, new RegExp(why));
-      assert.equal(logs.filter((l) => /WARN side index: main prune skipped/.test(l)).length, 1, 'WARN once');
-    });
-  }
-
+describe('fold-in disk: the skip file and pruneVersions', () => {
   it('a side_fold_skip.json of the first build ({at, kind, reason}) is ignored, never thrown on', async (t) => {
     await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
-      const g = await historyUntilFold(f, 0);
-      await writeSideManifest(f.storage().blobs, { ...g, mainPruneAfter: new Date(Date.now() - 60_000).toISOString() } as SideManifest);
+      await historyUntilFold(f, 0);
       for (const old of [{ at: new Date().toISOString(), kind: 'main-prune', reason: 'disk budget' }, 'garbage', null, { 'main-prune': 5 }, { 'main-prune': { reason: 'no at' } }]) {
         await f.storage().blobs.putJson(SIDE_FOLD_SKIP_KEY, old);
-        assert.equal(await sideIndexFoldDue(f.project, f.config), true, `debt due, the file ${JSON.stringify(old)} suppresses nothing`);
+        await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, async () => assert.equal(await sideIndexFoldDue(f.project, f.config), true, `a fold-in is due, the file ${JSON.stringify(old)} suppresses nothing`));
         const status = await sideIndexStatus(f.project, f.config) as { lastSkip?: unknown; error?: string };
         assert.equal(status.error, undefined);
         assert.equal(status.lastSkip, undefined);

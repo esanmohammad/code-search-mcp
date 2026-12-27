@@ -27,7 +27,7 @@ import {
 import type { PinnedVersion, SideManifest } from './manifest.js';
 import { chunkDigest } from './digest.js';
 import {
-  NO_PRUNE, mainPruneAfter, nextRecent, openPinned, pinnedVersionOf, pruneMainWhenDue, pruneVersions, restoreTableTo, rollbackToManifest,
+  NO_PRUNE, nextRecent, openPinned, pinnedVersionOf, pruneUnpinnedMain, pruneVersions, restoreTableTo, rollbackToManifest,
 } from './rollback.js';
 import {
   chunkFileFingerprints, countKeys, differingRepos, indexCoverageProblems, mismatchReason, repoRows, tableFingerprints, verifyScopeRepos,
@@ -132,9 +132,8 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
 
   let fold: FoldResult | null = null;
   let preFold: Awaited<ReturnType<typeof tableFingerprints>> | null = null;
-  // Open prune debt first (inside the window, within its own smaller budget): it frees the pre-fold copy
-  // the fold-in's budget would otherwise count against, so the nightly fold-in can proceed after it.
-  if (decision.fold) g = await pruneMainWhenDue(main, g, 0, blobs, log);
+  // Free the main versions no published manifest needs before the fold-in's disk budget counts the free space.
+  if (decision.fold) await pruneUnpinnedMain(main, g, blobs, log);
   // The fold-in is an optimize of main: it needs the free disk. Short of it the run is a plain side run.
   const budget = decision.fold ? await mainDiskBudget(main, 'fold-in', g.main.deletedRows > 0) : null;
   if (decision.fold && budget && !budget.ok) {
@@ -154,8 +153,7 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
   const scope = await computeScope(blobs, basePath, g);
   if (scope.length === 0 && !fold && !bootstrap) {
     log('side index: no repo changed since the published snapshot; nothing to publish');
-    // A quiet run in the fold window still pays main's prune debt.
-    g = await pruneMainWhenDue(main, g, Date.now() - writesStarted, blobs, log);
+    await pruneUnpinnedMain(main, g, blobs, log);
     if (g.quarantine) {
       // Each quarantined repo is back at its published commit: no longer stale.
       logQuarantine(log, g, nextQuarantine(g, new Map(), now));
@@ -195,11 +193,6 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
       side: { ...sv, rows: await side.rawTable().countRows() },
       prev: bootstrap ? null : { main: pinnedOf(gPrev.main), side: pinnedOf(gPrev.side) },
       recent: bootstrap ? [] : nextRecent(gPrev, publishedAt, measuredMs),
-      ...(fold
-        ? { mainPruneAfter: mainPruneAfter(publishedAt, measuredMs), mainPruneVersion: gPrev.main.version, mainPruneVersionTime: gPrev.main.versionTime }
-        : gPrev.mainPruneAfter !== undefined
-          ? { mainPruneAfter: gPrev.mainPruneAfter, ...(gPrev.mainPruneVersion !== undefined ? { mainPruneVersion: gPrev.mainPruneVersion } : {}), ...(gPrev.mainPruneVersionTime !== undefined ? { mainPruneVersionTime: gPrev.mainPruneVersionTime } : {}) }
-          : {}),
       commits,
       foldEpoch: gPrev.foldEpoch + (fold ? 1 : 0),
       lastFoldAt: fold ? now.toISOString() : gPrev.lastFoldAt,
@@ -308,13 +301,11 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
   }
   await recordEmbeddingSpace(blobs, pubScope, diff.embedder);
   // Prune only now, with a cutoff taken before the prune starts, 1 h and
-  // the writes' duration older than the previous manifest's versions. A
-  // fold-in already pruned main inside its own optimize, so only the
-  // side is pruned here; main is pruned by the first run in the fold window
-  // past its protection window (below).
+  // the writes' duration older than the previous manifest's versions. Main is
+  // not optimized for this (that writes a copy of every index): its versions
+  // that no published manifest needs are deleted by hand.
   await pruneVersions([side], published, Date.now() - writesStarted, log);
-  // The pre-fold main copy leaves once its window is over, not at the next fold-in.
-  if (!fold) await pruneMainWhenDue(main, published, Date.now() - writesStarted, blobs, log);
+  await pruneUnpinnedMain(main, published, blobs, log);
   log(`side index: published generation ${published.generation}: main v${published.main.version} (${published.main.rows} rows, ${published.main.deletedRows} deleted since the last fold-in), side v${published.side.version} (${published.side.rows} rows); ${diff.added} rows added (${diff.reused} reused by content, ${diff.blockedCount} blocked), ${diff.deadMainRows} main rows and ${diff.deadSideRows} side rows deleted`);
   return statsOf(ctx, started, published.vectorIndex, diff.embedder.name, diff.embedder.dimensions);
 }

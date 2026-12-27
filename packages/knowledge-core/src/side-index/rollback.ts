@@ -11,12 +11,10 @@ import type { BlobStorePort } from '../storage/ports.js';
 import type { VectorStore } from '../vector-store.js';
 import { readManifestIndexes, v2ManifestName } from './lance-manifest.js';
 import type { ManifestIndexes } from './lance-manifest.js';
-import { SIDE_MANIFEST_TMP_KEY, sideCrash, sideMutant, writeSideManifest } from './manifest.js';
+import { SIDE_MANIFEST_TMP_KEY, sideCrash, sideMutant } from './manifest.js';
 import type { PinnedVersion, RecentVersions, SideManifest } from './manifest.js';
-import { clearFoldSkip, gb, mainDiskBudget, recordFoldSkip } from './disk-budget.js';
-import { foldWindows } from './triggers.js';
+import { clearFoldSkip, gb } from './disk-budget.js';
 import { OPTIMIZE_SLOW_MS } from '../vector-index-maintenance.js';
-import { windowStartAt } from './window.js';
 
 /** Roll `main` and `side` back to the versions `m` pins when a run (in
  *  progress elsewhere never: one run at a time) left newer ones: checkout +
@@ -113,16 +111,6 @@ export function nextRecent(g: SideManifest, publishedAt: Date, measuredMs: numbe
   ];
 }
 
-/** When main's pre-fold versions stop being protected: the fold-in's publish + 1 h + its measured duration. */
-export function mainPruneAfter(publishedAt: Date, measuredMs: number): string {
-  return new Date(publishedAt.getTime() + CLEANUP_MARGIN_MS + (Number(measuredMs) || 0)).toISOString();
-}
-
-/** A run past `m.mainPruneAfter` owes main a prune (an unparseable value counts as due: the cutoff still protects every pinned version). */
-export function mainPruneDue(m: SideManifest, now: Date): boolean {
-  return m.mainPruneAfter !== undefined && !(now.getTime() <= Date.parse(m.mainPruneAfter));
-}
-
 /** The cutoff of the prune that follows a publish. `m` is the manifest just
  *  published; a host holds its snapshot and the one before it (`m.prev`), and a
  *  version stays until 1 h + measured after the manifest that replaced it
@@ -160,11 +148,10 @@ export function foldPruneCutoff(m: SideManifest, now: Date, measuredMs: number, 
   return cutoff;
 }
 
-/** Prune old versions of `stores` after `m` is published. Quick on the
- *  side; on main it is a full optimize, run once its protection is over by the
- *  first run in the fold window past `m.mainPruneAfter` (a fold-in prunes main
- *  inside its own optimize). Never fails the run: the manifest is
- *  already published. True when every store was pruned. */
+/** Prune old versions of `stores` after `m` is published: an optimize each, so
+ *  the side index runs it on the side only (main: pruneUnpinnedMain). Never
+ *  fails the run: the manifest is already published. True when every store was
+ *  pruned. */
 export async function pruneVersions(stores: VectorStore[], m: SideManifest, measuredMs: number, log: (msg: string) => void): Promise<boolean> {
   const cutoff = cleanupCutoff(m, new Date(), measuredMs);
   // A NaN cutoff (an unparseable versionTime) makes LanceDB prune all but the latest version.
@@ -189,63 +176,11 @@ export async function pruneVersions(stores: VectorStore[], m: SideManifest, meas
   return ok;
 }
 
-/** Could a prune of main delete anything yet? False while the cleanup cutoff has
- *  not passed the pre-fold version (`mainPruneVersionTime`); true when that time
- *  is unknown (a manifest of an earlier build). */
-export function mainPruneReachable(m: SideManifest, now: Date): boolean {
-  const t = m.mainPruneVersionTime === undefined ? NaN : Date.parse(m.mainPruneVersionTime);
-  return Number.isNaN(t) || cleanupCutoff(m, now, 0).getTime() > t;
-}
-
 const loggedOnce = new Set<string>();
 function logOnce(key: string, msg: string, log: (msg: string) => void): void {
   if (loggedOnce.has(key)) return;
   loggedOnce.add(key);
   log(msg);
-}
-
-/** Pay main's prune debt (see `mainPruneAfter`): past that time, inside the fold
- *  window and when the disk budget holds (one index copy), each run prunes
- *  main with the unchanged cutoff once it reaches the pre-fold version
- *  (`mainPruneVersion`; before that the optimize would delete nothing, so it is
- *  skipped), and the debt is cleared only when that version no longer exists: the
- *  same manifest, same generation, without the fields. Returns the manifest in
- *  force (`m`, or without the debt once paid). */
-export async function pruneMainWhenDue(main: VectorStore, m: SideManifest, measuredMs: number, blobs: BlobStorePort, log: (msg: string) => void): Promise<SideManifest> {
-  if (!mainPruneDue(m, new Date())) return m;
-  const owed = m.mainPruneVersion;
-  const owedVersion = async (): Promise<{ version: number; timestamp: Date } | undefined> =>
-    (await main.rawTable().listVersions()).find((x: { version: number }) => x.version === owed);
-  const v = owed === undefined ? undefined : await owedVersion();
-  if (owed === undefined || v) {
-    // The cutoff deletes versions older than itself: at or before the version's time there is nothing to delete yet.
-    if (v && !(cleanupCutoff(m, new Date(), measuredMs).getTime() > new Date(v.timestamp).getTime())) return m;
-    // The prune is a full optimize of main: only in the fold window (no window set: any time), and when the disk holds it.
-    const now = new Date();
-    const { window } = foldWindows();
-    if (window && windowStartAt(window, now) === null) {
-      logOnce(`${m.mainPruneAfter}|window`, 'side index: main prune is due; it waits for the fold window', log);
-      return m;
-    }
-    const budget = await mainDiskBudget(main, 'main-prune', m.main.deletedRows > 0);
-    if (budget && !budget.ok) {
-      const reason = `disk budget (need ${gb(budget.needBytes)} GB, free ${gb(budget.freeBytes)} GB)`;
-      if (await recordFoldSkip(blobs, 'main-prune', reason, now)) log(`WARN side index: main prune skipped: ${reason}`);
-      return m;
-    }
-    log('side index: the main versions the last fold-in replaced are past their window; pruning main');
-    // A failure records a skip, so the scheduler does not retry a full optimize of main every interval (for an hour).
-    const failed = async (why: string): Promise<SideManifest> => {
-      if (await recordFoldSkip(blobs, 'main-prune', why, now)) log(`WARN side index: main prune skipped: ${why}`);
-      return m;
-    };
-    if (!(await pruneVersions([main], m, measuredMs, log))) return failed('prune failed');
-    if (owed !== undefined && (await owedVersion())) return failed('the pre-fold main version is still there after the prune');
-    await clearFoldSkip(blobs, 'main-prune');
-  }
-  const { mainPruneAfter: _owedAfter, mainPruneVersion: _owedVersion, mainPruneVersionTime: _owedTime, ...rest } = m;
-  await writeSideManifest(blobs, rest);
-  return rest as SideManifest;
 }
 
 export interface MainPruneResult {

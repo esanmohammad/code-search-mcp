@@ -10,8 +10,6 @@ import type { SideManifest } from './manifest.js';
 import { nextWindowStart, parseFoldWindow, windowStartAt } from './window.js';
 import { quarantineStatus } from './quarantine.js';
 import { readFoldSkip } from './disk-budget.js';
-import { mainPruneDue, mainPruneReachable } from './rollback.js';
-import type { BlobStorePort } from '../storage/ports.js';
 import type { FoldSkip } from './disk-budget.js';
 import type { QuarantineStatus } from './quarantine.js';
 import type { FoldWindow } from './window.js';
@@ -69,17 +67,7 @@ export async function sideIndexFoldDue(project: string, config?: KnowledgeConfig
   if (!sideIndexOn()) return false;
   const blobs = getBlobStore(project, config);
   const m = await readSideManifest(blobs);
-  return !m || decideFold(m, now).fold || (await pruneDebtDue(m, blobs, now));
-}
-
-/** Main's prune debt is payable now: due, inside the fold window (no window: any time), and not
- *  skipped for disk within the last hour (a run could not pay it either). */
-async function pruneDebtDue(m: SideManifest, blobs: BlobStorePort, now: Date, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
-  if (!mainPruneDue(m, now) || !mainPruneReachable(m, now)) return false;
-  const { window } = foldWindows(env);
-  if (window && windowStartAt(window, now) === null) return false;
-  const skip = await readFoldSkip(blobs);
-  return !(skip?.kind === 'main-prune' && now.getTime() - Date.parse(skip.at) < 3_600_000);
+  return !m || decideFold(m, now).fold;
 }
 
 /** The `sideIndex` block of /admin/api/status. */
@@ -108,7 +96,7 @@ export interface SideIndexStatus {
   retrainDeferredSince?: string | null;
   calibrationDue?: boolean;
   calibrationDeferredSince?: string | null;
-  /** The last fold-in or main prune the disk budget skipped; absent once that step ran. */
+  /** The last fold-in the disk budget skipped; absent once that step ran. */
   lastSkip?: FoldSkip;
   /** Repos held at their last published state: alert on > 0. */
   quarantinedRepos: number;
