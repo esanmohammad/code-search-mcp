@@ -163,6 +163,13 @@ function rethrowUnavailable(err: unknown): void {
   if (err instanceof SearchUnavailableError) throw err;
 }
 
+/** CODE_SEARCH_LANCE_RETENTION_HOURS: how long superseded table versions are
+ *  kept. Anything but a positive finite number means 1. */
+export function lanceRetentionHours(): number {
+  const hours = Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS);
+  return Number.isFinite(hours) && hours > 0 ? hours : 1;
+}
+
 /** What one `optimizeIndexes()` rewrote: dataset files present after and absent before. */
 export interface OptimizeStats {
   rewroteFiles: number;
@@ -583,8 +590,7 @@ export class VectorStore implements VectorStorePort {
       // the readers' refresh window (retriever TTL, default 30 s / invalidate
       // broadcast) so an in-flight reader never loses the version it has open;
       // an hour is far past it.
-      const hours = Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS) || 1;
-      await this.table.optimize({ cleanupOlderThan: opts?.cleanupOlderThan ?? new Date(Date.now() - hours * 3_600_000) });
+      await this.table.optimize({ cleanupOlderThan: opts?.cleanupOlderThan ?? new Date(Date.now() - lanceRetentionHours() * 3_600_000) });
       const after = before ? await this.datasetFiles().catch(() => null) : null;
       if (before && after) {
         this.lastOptimize = optimizeStats(before, after);

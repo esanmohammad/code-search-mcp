@@ -23,7 +23,7 @@ import { SIDE_FOLD_SKIP_KEY, setSideIndexCrashHook, writeSideManifest } from '..
 import { pruneUnpinnedMain, pruneVersions, rollbackToManifest } from '../side-index/rollback.js';
 import { readManifestIndexes, setManifestParseHook, v2ManifestName } from '../side-index/lance-manifest.js';
 import { resolveVectorTarget } from '../storage/resolve.js';
-import { VectorStore } from '../vector-store.js';
+import { VectorStore, lanceRetentionHours } from '../vector-store.js';
 import { allRows, rowDigest, tempRoot } from './_side-model.js';
 import { fn, withKbFixture } from './kb-fixture.js';
 import type { KbFixture } from './kb-fixture.js';
@@ -134,6 +134,23 @@ describe('side index: the set-based prune of main', () => {
       assert.ok(!(await kept(manifestPinning(first), new Date(successor + H), retention)).includes(v), `retention ${retention}: gone at 1 h`);
     }
     assert.ok(!(await kept(manifestPinning(first), new Date(successor + 1000), TINY)).includes(v), 'a tiny retention window');
+  });
+
+  it('U1: a retention that is not a positive finite number of hours means 1 h', async () => {
+    const hours = (raw: string | undefined): Promise<number> =>
+      withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: raw }, async () => lanceRetentionHours());
+    for (const raw of [undefined, '', '0', '-2', 'abc', 'Infinity']) assert.equal(await hours(raw), 1, `${raw}`);
+    assert.equal(await hours('0.5'), 0.5);
+    assert.equal(await hours(TINY), 1e-7);
+  });
+
+  it('U1: a negative retention does not drop a recent entry superseded just now', async () => {
+    const c = await copy();
+    const [first, v] = [versions[0].version, versions[4].version];
+    const now = new Date(Date.now() + 100 * H);
+    const m = manifestPinning(first, { recent: [{ main: pin(v), side: pin(1), supersededAt: now.toISOString(), measuredMs: 0 }] });
+    await withEnv({ CODE_SEARCH_LANCE_RETENTION_HOURS: '-2' }, () => pruneUnpinnedMain(c.store, m, blobsOf(), () => {}, now));
+    assert.ok((await versionsOf(c.store)).includes(v));
   });
 
   it('U2: a remote store and V1 manifest names are skipped, logged once', async () => {

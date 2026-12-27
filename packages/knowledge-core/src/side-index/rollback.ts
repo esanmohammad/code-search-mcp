@@ -8,7 +8,7 @@ import { open, readFile, readdir, rm, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { BlobStorePort } from '../storage/ports.js';
-import type { VectorStore } from '../vector-store.js';
+import { lanceRetentionHours, type VectorStore } from '../vector-store.js';
 import { readManifestIndexes, v2ManifestName } from './lance-manifest.js';
 import type { ManifestIndexes } from './lance-manifest.js';
 import { SIDE_MANIFEST_TMP_KEY, sideCrash, sideMutant } from './manifest.js';
@@ -119,7 +119,7 @@ export function nextRecent(g: SideManifest, publishedAt: Date, measuredMs: numbe
  *  `measuredMs` (the duration of the optimize that produced `m`). Taken before
  *  the prune starts. */
 export function cleanupCutoff(m: SideManifest, now: Date, measuredMs = 0): Date {
-  const hours = Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS) || 1;
+  const hours = lanceRetentionHours();
   const times = pinnedVersionTimes(m, now).map((t) => Date.parse(t));
   return new Date(Math.min(now.getTime() - hours * 3_600_000, ...times) - CLEANUP_MARGIN_MS - measuredMs);
 }
@@ -224,7 +224,7 @@ export async function pruneUnpinnedMain(main: VectorStore, m: SideManifest, blob
       log(`WARN side index: main prune skipped: ${why}`);
       return { ...result, skipped: why };
     }
-    const retentionMs = (Number(process.env.CODE_SEARCH_LANCE_RETENTION_HOURS) || 1) * 3_600_000;
+    const retentionMs = lanceRetentionHours() * 3_600_000;
     const supersededBefore = now.getTime() - retentionMs;
     const pinned = new Set([
       m.main.version, m.prev?.main.version, m.restored?.main,
