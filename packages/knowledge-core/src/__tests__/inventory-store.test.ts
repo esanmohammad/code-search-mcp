@@ -224,6 +224,40 @@ describe('inventory store', () => {
     } finally { store.close(); }
   });
 
+  it('matches an @org team with catalog groups in the default namespace, and the reverse', async () => {
+    const dir = tempDir();
+    const blobs = new FsBlobStore(dir);
+    await blobs.putJson('billing/deps.json', deps([]));
+    await blobs.putJson('billing/owners.json', owners({
+      codeowners: {
+        file: 'CODEOWNERS', ignored: [], skipped: [],
+        rules: [
+          { line: 1, pattern: '/a/', owners: ['@acme/payments'], files: 1 },
+          { line: 2, pattern: '/o/', owners: ['@other/payments'], files: 1 },
+        ],
+      },
+      catalog: [{
+        path: 'catalog-info.yaml',
+        problems: [],
+        entities: ['default', 'acme', 'other'].map((namespace, i) => ({
+          doc: i + 1, apiVersion: 'backstage.io/v1alpha1', kind: 'Component', namespace: 'default', name: `svc-${namespace}`,
+          owner: { raw: `group:${namespace}/payments`, kind: 'group', namespace, name: 'payments' }, annotations: {},
+        })),
+      }],
+    }));
+    await buildInventory(['billing'], blobs, dir);
+    const store = (await openInventoryStore(join(dir, INVENTORY_FILE)))!;
+    try {
+      const found = (qualifier: string, qualifierFrom?: 'org' | 'namespace') =>
+        store.ownedBy({ name: 'payments', kind: 'group', qualifier, qualifierFrom }).rows.map((r) => `${r.source} ${r.qualifier}`);
+      assert.deepEqual(found('Acme', 'org'), ['codeowners acme', 'catalog acme', 'catalog default']);
+      assert.deepEqual(found('default', 'namespace'), ['codeowners acme', 'codeowners other', 'catalog default']);
+      assert.deepEqual(found('other', 'namespace'), ['codeowners other', 'catalog other']);
+      assert.deepEqual(found('acme'), ['codeowners acme', 'catalog acme']);
+      assert.deepEqual(found('default'), ['catalog default']);
+    } finally { store.close(); }
+  });
+
   it('marks a query over the row limit as truncated', async () => {
     const dir = tempDir();
     const blobs = new FsBlobStore(dir);

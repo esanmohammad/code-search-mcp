@@ -144,6 +144,8 @@ export interface OwnerQuery {
   /** Compared lower-cased with the stored name (a whole email for an email). */
   name: string;
   qualifier?: string;
+  /** How `qualifier` was written: an `@org/team` org or a Backstage namespace. Absent: it matches exactly. */
+  qualifierFrom?: 'org' | 'namespace';
   kind?: string;
   source?: 'codeowners' | 'catalog' | 'any';
   repos?: readonly string[];
@@ -492,7 +494,14 @@ class SqliteInventoryStore implements InventoryStore {
   ownedBy(q: OwnerQuery): { rows: OwnerRefRow[]; truncated: boolean } {
     let where = 'name_key = ?';
     const params: unknown[] = [q.name.toLowerCase()];
-    if (q.qualifier !== undefined) { where += ' AND qualifier = ?'; params.push(q.qualifier.toLowerCase()); }
+    if (q.qualifier !== undefined) {
+      const qualifier = q.qualifier.toLowerCase();
+      // A Backstage entity's namespace is `default` unless set, whatever the org of the CODEOWNERS team.
+      if (q.qualifierFrom === 'org') where += " AND (qualifier = ? OR (source = 'catalog' AND qualifier = 'default'))";
+      else if (q.qualifierFrom === 'namespace' && qualifier === 'default') where += " AND (qualifier = ? OR source = 'codeowners')";
+      else where += ' AND qualifier = ?';
+      params.push(qualifier);
+    }
     if (q.kind !== undefined) { where += ' AND kind = ?'; params.push(q.kind.toLowerCase()); }
     if (q.source && q.source !== 'any') { where += ' AND source = ?'; params.push(q.source); }
     const [reposWhere, reposParams] = inRepos(q.repos);
