@@ -165,6 +165,8 @@ export async function maintainVectorIndex(
     /** Passed to optimize(): prune versions older than this (default: the
      *  retention window). The side index keeps the versions readers pin. */
     cleanupOlderThan?: Date;
+    /** Passed with cleanupOlderThan: also remove files no manifest names. */
+    deleteUnverified?: boolean;
   },
 ): Promise<VectorIndexHealth | null> {
   const log = opts.log ?? ((msg: string) => console.error(`[knowledge-core] ${msg}`));
@@ -239,7 +241,7 @@ export async function maintainVectorIndex(
   if (!idle) {
     const optimizeStarted = Date.now();
     await traceMemory('optimize (fold appends into every index, compact, prune)', log, () => vectors.optimizeIndexes(
-      opts.cleanupOlderThan ? { cleanupOlderThan: opts.cleanupOlderThan } : undefined,
+      opts.cleanupOlderThan ? { cleanupOlderThan: opts.cleanupOlderThan, deleteUnverified: opts.deleteUnverified } : undefined,
     ));
     // Lance turns the cutoff into an age when optimize() starts, so a slow optimize prunes later than asked
     // (the 1 h margin absorbs it): say so before it gets near the margin.

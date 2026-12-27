@@ -112,6 +112,9 @@ export async function foldSideIntoMain(opts: {
     allowCalibration: opts.heavy,
     sideIndex: true,
     cleanupOlderThan: foldPruneCutoff(g, new Date(), Date.now() - opts.writesStarted, log),
+    // Also the files of versions deleted by hand (pruneUnpinnedMain). Safe with the sole writer:
+    // readers create no files, and this optimize writes its index files after its prune.
+    deleteUnverified: true,
     log: (msg) => log(msg),
   });
   sideCrash('after-optimize');

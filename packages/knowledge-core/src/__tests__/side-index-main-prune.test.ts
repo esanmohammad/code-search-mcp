@@ -525,6 +525,50 @@ describe('side index: a run prunes main to what is published', () => {
     }));
   });
 
+  it('I4: the fold-in\'s optimize removes the unverified files of versions deleted by hand', async (t) => {
+    await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
+      f.repo('r0', { 'src/a.ts': fn('alpha') });
+      f.repo('r1', { 'src/k.ts': fn('untouched') }); // stays in main
+      await f.index();
+      f.write('r0', 'src/a.ts', fn('alphaTwo'));
+      f.commit('r0');
+      await f.index();
+      const g = await manifestOf(f);
+      // A data file only a hand-deleted version read: rows added to main and deleted again, unpublished.
+      const table = mainDir(f);
+      const main = (await openStore(f)).rawTable();
+      const dataFiles = (): string[] => readdirSync(join(table, 'data'));
+      const before = dataFiles();
+      await main.add(await main.query().limit(1).toArrow());
+      const added = await main.version();
+      const [orphan] = dataFiles().filter((n) => !before.includes(n));
+      await main.delete(`id IN (${(await main.query().select(['id']).toArray()).map((r: any) => `'${r.id}'`).join(',')})`);
+      rmSync(manifestPath(table, added));
+      const old = new Date(Date.now() - 10 * H);
+      utimesSync(join(table, 'data', orphan), old, old);
+
+      const proto = Object.getPrototypeOf(main);
+      const real = proto.optimize;
+      const calls: Array<{ table: string; cleanupOlderThan?: Date; deleteUnverified?: boolean }> = [];
+      proto.optimize = function (this: { name: string }, opts?: { cleanupOlderThan?: Date; deleteUnverified?: boolean }) {
+        calls.push({ table: this.name, ...opts });
+        return real.call(this, opts);
+      };
+      try {
+        await withEnv({ CODE_SEARCH_SIDE_MAX_ROWS: '1' }, () => change(f, 'r0', 'src/a.ts', 'alphaThree'));
+      } finally { proto.optimize = real; }
+      assert.equal((await manifestOf(f)).foldEpoch, g.foldEpoch + 1, 'the run is a fold-in');
+      const [fold, ...more] = calls.filter((c) => c.table === 'chunks');
+      assert.equal(more.length, 0);
+      assert.equal(fold.deleteUnverified, true);
+      const oldestPin = Math.min(...[g.main, g.side, g.prev!.main, g.prev!.side, ...g.recent!.flatMap((r) => [r.main, r.side])].map((v) => Date.parse(v.versionTime)));
+      const late = oldestPin - H - fold.cleanupOlderThan!.getTime(); // foldPruneCutoff: less the measured time too
+      assert.ok(late >= 0 && late < 60_000, `the cutoff is ${late} ms before the oldest pinned version less 1 h`);
+      assert.ok(!existsSync(join(table, 'data', orphan)), 'the orphan data file is gone');
+      assert.ok((await f.search('alphaThree')).length > 0);
+    }));
+  });
+
   it('I5: a quiet run prunes; with the flag off the prune is never called', async (t) => {
     await withEnv(SIDE_ENV, () => withKbFixture(t, async (f) => {
       await foldIn(f);

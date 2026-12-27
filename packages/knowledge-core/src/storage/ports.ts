@@ -68,7 +68,7 @@ export interface VectorStorePort {
   /** Build scalar (bitmap/btree) indexes on filterable columns — write path only. */
   ensureScalarIndexes(): Promise<void>;
   /** Fold newly-appended rows into existing indexes (post-incremental-embed). */
-  optimizeIndexes(opts?: { cleanupOlderThan?: Date }): Promise<void>;
+  optimizeIndexes(opts?: { cleanupOlderThan?: Date; deleteUnverified?: boolean }): Promise<void>;
   /** Whether any index has rows appended since it was last folded in. */
   hasUnindexedRows(): Promise<boolean>;
   /** Exact-symbol lookup by entityName (indexed equality) — the literal tier. */
