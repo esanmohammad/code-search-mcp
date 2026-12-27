@@ -17,8 +17,6 @@ import { readSideManifest, SIDE_FOLD_SKIP_KEY, sideIndexOn } from './manifest.js
 
 /** Free space a fold-in needs, in copies of the live index bytes (an optimize writes one, a retrain one more). */
 export const FOLD_DISK_FACTOR = 2;
-/** A main prune optimizes once and never retrains: one copy. */
-export const PRUNE_DISK_FACTOR = 1;
 /** Added on top of the estimate. */
 export const FOLD_DISK_MARGIN = 0.1;
 
@@ -47,15 +45,14 @@ export function diskNeed(fp: { indexBytes: number; smallFragmentBytes: number },
   return Math.ceil((indexCopies * fp.indexBytes + fp.smallFragmentBytes) * (1 + FOLD_DISK_MARGIN));
 }
 
-/** Whether the disk holding main can take one optimize of it. `step` picks the
- *  index copies (a fold-in: FOLD_DISK_FACTOR; a prune: PRUNE_DISK_FACTOR);
+/** Whether the disk holding main can take one fold-in optimize of it;
  *  `hasDeletions`: main has deleted rows (compaction rewrites more). null: not
  *  measurable (a remote store, no table, or statfs failed): the step runs. */
-export async function mainDiskBudget(main: VectorStore, step: SkippedStep = 'fold-in', hasDeletions = false): Promise<DiskBudget | null> {
+export async function mainDiskBudget(main: VectorStore, hasDeletions = false): Promise<DiskBudget | null> {
   try {
     const fp = await main.optimizeFootprint({ hasDeletions });
     if (!fp) return null;
-    const needBytes = diskNeed(fp, step === 'fold-in' ? diskFactor() : PRUNE_DISK_FACTOR);
+    const needBytes = diskNeed(fp, diskFactor());
     const free = await freeBytes(fp.dir);
     return { ok: free >= needBytes, needBytes, freeBytes: free };
   } catch {
@@ -81,7 +78,7 @@ export async function estimateFoldNeedBytes(dataDir: string, project: string): P
       const main = new VectorStore(dir);
       await main.init();
       const manifest = await readSideManifest(new FsBlobStore(base));
-      value = (await mainDiskBudget(main, 'fold-in', (manifest?.main.deletedRows ?? 0) > 0))?.needBytes ?? null;
+      value = (await mainDiskBudget(main, (manifest?.main.deletedRows ?? 0) > 0))?.needBytes ?? null;
     }
   } catch { /* not measurable */ }
   foldNeedCache.set(base, { at: Date.now(), value });

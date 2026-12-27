@@ -16,7 +16,7 @@ import { smallFragmentBytes } from '../vector-store.js';
 import { foldSideIntoMain } from '../side-index/fold-in.js';
 import { foldPruneCutoff, NO_PRUNE, pinnedVersionOf, pruneVersions } from '../side-index/rollback.js';
 import { readManifestIndexes, v2ManifestName } from '../side-index/lance-manifest.js';
-import { FOLD_DISK_FACTOR, FOLD_DISK_MARGIN, PRUNE_DISK_FACTOR, diskNeed, mainDiskBudget, setFreeBytesHook } from '../side-index/disk-budget.js';
+import { FOLD_DISK_FACTOR, FOLD_DISK_MARGIN, diskNeed, mainDiskBudget, setFreeBytesHook } from '../side-index/disk-budget.js';
 import { SIDE_FOLD_SKIP_KEY, writeSideManifest } from '../side-index/manifest.js';
 import { retireSideIndexIfPresent } from '../side-index/side-run.js';
 import { maintainVectorIndex } from '../vector-index-maintenance.js';
@@ -335,7 +335,6 @@ describe('fold-in disk: disk budget', () => {
       const b = (await mainDiskBudget(main))!;
       assert.equal(b.needBytes, Math.ceil((FOLD_DISK_FACTOR * 1000 + 500) * (1 + FOLD_DISK_MARGIN)));
       assert.equal(b.ok, true);
-      assert.equal((await mainDiskBudget(main, 'main-prune'))!.needBytes, Math.ceil((PRUNE_DISK_FACTOR * 1000 + 500) * 1.1), 'a prune never retrains: one index copy');
       setFreeBytesHook(async () => b.needBytes - 1);
       assert.equal((await mainDiskBudget(main))!.ok, false);
       setFreeBytesHook(async () => b.needBytes);

@@ -135,7 +135,7 @@ export async function runSideIndex(ctx: SideIndexContext): Promise<IndexStats> {
   // Free the main versions no published manifest needs before the fold-in's disk budget counts the free space.
   if (decision.fold) await pruneUnpinnedMain(main, g, blobs, log);
   // The fold-in is an optimize of main: it needs the free disk. Short of it the run is a plain side run.
-  const budget = decision.fold ? await mainDiskBudget(main, 'fold-in', g.main.deletedRows > 0) : null;
+  const budget = decision.fold ? await mainDiskBudget(main, g.main.deletedRows > 0) : null;
   if (decision.fold && budget && !budget.ok) {
     const reason = `disk budget (need ${gb(budget.needBytes)} GB, free ${gb(budget.freeBytes)} GB)`;
     if (await recordFoldSkip(blobs, 'fold-in', reason, now)) log(`WARN side index: fold-in skipped: ${reason}`);
@@ -778,7 +778,7 @@ export async function retireSideIndexIfPresent(ctx: {
   await main.init();
   await side.init();
   // The fold-in is an optimize of main: check the disk before the rollback and the scans, so a short disk fails fast.
-  const budget = await mainDiskBudget(main, 'fold-in', g.main.deletedRows > 0);
+  const budget = await mainDiskBudget(main, g.main.deletedRows > 0);
   if (budget && !budget.ok) {
     const reason = `disk budget (need ${gb(budget.needBytes)} GB, free ${gb(budget.freeBytes)} GB)`;
     if (await recordFoldSkip(blobs, 'fold-in', reason, now)) log(`WARN side index retire: fold-in skipped: ${reason}`);
