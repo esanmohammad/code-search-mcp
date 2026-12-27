@@ -78,10 +78,11 @@ export async function pinnedVersionOf(table: any): Promise<PinnedVersion> {
 }
 
 /** A cutoff older than every version: `optimize` prunes nothing. LanceDB
- *  0.27.2 turns the cutoff into an age when optimize() is called and prunes
- *  after compaction and index updates, so the effective cutoff moves later by
- *  however long those take; every optimize that runs before a publish gets this,
- *  so it can never delete a version the published manifest pins. */
+ *  0.27.2 turns the cutoff into an age when optimize() is called and runs
+ *  compaction, then the prune, then the index step, so the effective cutoff
+ *  moves later by however long compaction takes; every optimize that runs before
+ *  a publish gets this, so it can never delete a version the published manifest
+ *  pins. */
 export const NO_PRUNE = new Date(0);
 
 /** Versions of the previous manifest are kept this long, plus the measured duration of the run's writes. */
