@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.0.3 - 2026-12-28
+
+Depends on `@esankhan3/anvil-knowledge-core` 1.1.3. No rebuild: the first
+index run after upgrading is an ordinary one.
+
+### Fixed
+
+- **History tools and repositories with no commits.** `search_history` no
+  longer lists an empty repository as pending, in messages, paths and diff
+  mode, and notes a named one in its Window line. `explain_history`,
+  `get_blame` and the history part of `get_owners` say "`<repo>` is an empty
+  repository (no commits)." `get_diff` says the clone has no commits yet when
+  it answers from GitHub.
+- `find_owned_by`: `@org/team`, the form `get_owners` prints, also finds
+  catalog owners (`group:default/team`), and `group:default/team` also finds
+  CODEOWNERS teams of any org, but not a user of the same name
+  (knowledge-core 1.1.3).
+- `pull_request_impact` in concise format leaves out `uses` edges that repeat
+  a listed import or reference from the same file, and says how many it left
+  out. The detailed format is unchanged.
+- **Disk use of the side index** (`CODE_SEARCH_SIDE_INDEX`): unused copies of
+  the main table's indexes no longer stay on disk until the next night
+  (knowledge-core 1.1.3).
+
 ## 3.0.2 - 2026-12-26
 
 Depends on `@esankhan3/anvil-knowledge-core` 1.1.2. Its first index run

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.3 - 2026-12-28
+
+### Fixed
+
+- **Side index: unused index copies of main.** Main was pruned only by
+  LanceDB's `optimize`, in the fold window, and every `optimize` first writes
+  a new copy of every index. The copies made by the fold-in and its follow-up
+  prunes were newer than the pinned versions, so several unused copies stayed
+  on disk all day. Every side-index run now calls `pruneUnpinnedMain`: it
+  deletes the manifests of the main versions no published manifest needs,
+  then the `_indices` directories no remaining manifest reads. It writes no
+  index copy and needs no window or disk budget. It deletes no directory
+  unless every manifest parses, no manifest lists a directory twice, and
+  Lance counts the same index segments for every kept version. It skips a
+  remote store, a tagged table, a table without V2 manifest names, and the
+  first (bootstrap) publish. The data files of pruned versions go at a later
+  fold-in, once LanceDB's 7-day protection has passed.
+- The optimize-based main prune and its manifest fields (`mainPruneAfter`,
+  `mainPruneVersion`, `mainPruneVersionTime`) are removed. A manifest that
+  still has them loads, and the next publish drops them.
+- A zero or negative `CODE_SEARCH_LANCE_RETENTION_HOURS` counts as 1 h
+  instead of letting a prune delete versions still in their window.
+- **`ownedBy`**: an owner query says whether its qualifier is an org
+  (`@org/team`) or a catalog namespace (`group:default/team`), so an org also
+  matches the `default` namespace and the `default` namespace matches
+  CODEOWNERS teams of any org (`qualifierFrom`). Without it the match stays
+  exact.
+
+### Upgrading and rolling back
+
+- No rebuild. The first side-index run after upgrading prunes the unused
+  versions of main. Rolling back to 1.1.2 brings back the nightly prune only.
+
 ## 1.1.2 - 2026-12-26
 
 ### Fixed
